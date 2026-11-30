@@ -53,7 +53,14 @@
     quickActions.className = 'quick-actions';
     quickActions.setAttribute('aria-label', 'Actions rapides');
     quickActions.innerHTML = '<a class="profile-action" href="professionnels.html">Voir les profils</a><a href="poster-offre.html">Publier une offre</a><a href="connexion.html">Se connecter</a><a class="primary" href="inscription.html">S’inscrire gratuitement</a>';
-    nav.insertAdjacentElement('afterend', quickActions);
+    const hero = document.querySelector('main > .page-hero') || document.querySelector('.page-hero');
+    if (hero) {
+      hero.insertAdjacentElement('afterend', quickActions);
+      const subnav = document.querySelector('.subnav');
+      if (subnav) quickActions.insertAdjacentElement('afterend', subnav);
+    } else {
+      nav.insertAdjacentElement('afterend', quickActions);
+    }
   }
   if (toggle) {
     toggle.setAttribute('aria-expanded', 'false');
