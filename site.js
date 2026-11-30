@@ -1,4 +1,8 @@
 (() => {
+  const mobileNavigation = document.createElement('link');
+  mobileNavigation.rel = 'stylesheet';
+  mobileNavigation.href = 'mobile-nav.css';
+  document.head.append(mobileNavigation);
   const style = document.createElement('style');
   style.textContent = ".logo{font-size:0!important;width:170px!important;height:64px!important;flex:0 0 170px!important;background:url('assets/logo-agrojobers.jpg') center/contain no-repeat!important;display:block!important}.logo-mark,.logo span{display:none!important}.links a.active{color:#5f912d;position:relative}.links a.active:after{content:'';position:absolute;left:0;right:0;bottom:-30px;height:3px;background:#b9df58;border-radius:3px}.top .current-page{font-weight:700;color:#fff}@media(max-width:800px){.logo{width:135px!important;height:55px!important;flex-basis:135px!important}.links a.active:after{display:none}}";
   document.head.append(style);
@@ -40,7 +44,19 @@
 
   const nav = document.querySelector('.nav');
   const toggle = document.querySelector('.menu');
-  if (toggle) toggle.onclick = () => nav.classList.toggle('open');
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', 'Ouvrir le menu');
+    toggle.onclick = () => {
+      const open = nav.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir le menu');
+      toggle.textContent = open ? '×' : '☰';
+    };
+    nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
+      if (innerWidth <= 800) { nav.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'Ouvrir le menu'); toggle.textContent = '☰'; }
+    }));
+  }
 
   const search = document.querySelector('[data-search]');
   if (search) search.oninput = () => document.querySelectorAll('[data-card]').forEach(card => {

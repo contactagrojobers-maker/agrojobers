@@ -1,0 +1,12 @@
+@media (max-width:800px) {
+  .top { height:auto; min-height:38px; padding:8px 18px; gap:5px 14px; align-items:flex-start; flex-wrap:wrap; line-height:1.4; }
+  .nav { height:68px; padding:0 20px; gap:12px; position:relative; transition:padding .2s ease, box-shadow .2s ease; }
+  .links, .actions { display:none; }
+  .menu { display:inline-grid; place-items:center; margin-left:auto; width:42px; height:42px; border-radius:5px; background:#eef3e5; color:var(--g); font-size:23px; cursor:pointer; }
+  .nav.open { height:auto; min-height:68px; align-items:center; padding:13px 20px 18px; flex-wrap:wrap; box-shadow:0 12px 22px #173d2a12; }
+  .nav.open .links { display:flex; order:3; width:100%; flex-direction:column; align-items:stretch; gap:2px; padding:12px 0 8px; border-top:1px solid var(--line); }
+  .nav.open .links a { padding:12px 4px; font-size:14px; }
+  .nav.open .actions { display:flex; order:4; width:100%; flex-wrap:wrap; gap:10px; padding-top:10px; border-top:1px solid var(--line); }
+  .nav.open .actions a, .nav.open .actions .btn { min-height:43px; flex:1 1 145px; text-align:center; }
+  .subnav { justify-content:flex-start; overflow:auto; white-space:nowrap; padding:11px 20px; gap:17px; -webkit-overflow-scrolling:touch; }
+}
