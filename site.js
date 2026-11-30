@@ -1,1 +1,49 @@
-(()=>{const s=document.createElement('style');s.textContent=".logo{font-size:0!important;width:170px!important;height:64px!important;flex:0 0 170px!important;background:url('assets/logo-agrojobers.jpg') center/contain no-repeat!important;display:block!important}.logo-mark,.logo span{display:none!important}.links a.active{color:#5f912d;position:relative}.links a.active:after{content:'';position:absolute;left:0;right:0;bottom:-30px;height:3px;background:#b9df58;border-radius:3px}.top .current-page{font-weight:700;color:#fff}@media(max-width:800px){.logo{width:135px!important;height:55px!important;flex-basis:135px!important}.links a.active:after{display:none}}";document.head.append(s);if(location.pathname.endsWith('index.html')||location.pathname.endsWith('/')){const d=document.createElement('script');d.src='demo-content.js';document.head.append(d)}const links=document.querySelector('.links');if(links&&!links.querySelector('a[href="employeurs.html"]')){const a=document.createElement('a');a.href='employeurs.html';a.textContent='Voir les employeurs';links.insertBefore(a,links.querySelector('a[href="poster-offre.html"]'))}const file=location.pathname.split('/').pop()||'index.html';const labels={"index.html":"Accueil","professionnels.html":"Professionnels","prestataires.html":"Prestataires","employeurs.html":"Employeurs","poster-offre.html":"Publier une offre","blog.html":"Blog","connexion.html":"Connexion","inscription.html":"Inscription","inscription-professionnel.html":"Inscription professionnel","inscription-prestataire.html":"Inscription prestataire","inscription-employeur.html":"Inscription employeur","profil.html":"Profil professionnel","admin.html":"Administration"};document.querySelectorAll('.links a').forEach(a=>{if(a.getAttribute('href')===file)a.classList.add('active')});const top=document.querySelector('.top');if(top){top.innerHTML='<span class="current-page">Vous êtes ici : '+(labels[file]||'Agrojobers')+'</span><span><a href="tel:+237675998580">📞 +237 675 998 580</a>&nbsp;&nbsp; <a href="mailto:contact.agrojobers@gmail.com">✉ contact.agrojobers@gmail.com</a></span>'}document.querySelectorAll('footer').forEach(f=>f.innerHTML='<div><a class="logo" href="index.html"><i class="logo-mark">a</i>agro<span>jobers</span></a><p>Faire grandir l’emploi agricole,<br>un talent à la fois.</p></div><div><b>RECRUTER</b><a href="professionnels.html">Professionnels</a><a href="prestataires.html">Prestataires</a><a href="employeurs.html">Employeurs</a><a href="poster-offre.html">Publier une offre</a></div><div><b>S’INSCRIRE</b><a href="inscription-professionnel.html">Professionnel</a><a href="inscription-prestataire.html">Entreprise prestataire</a><a href="inscription-employeur.html">Employeur</a></div><div><b>CONTACT</b><a href="tel:+237675998580">+237 675 998 580</a><a href="mailto:contact.agrojobers@gmail.com">contact.agrojobers@gmail.com</a></div>');const nav=document.querySelector('.nav'),toggle=document.querySelector('.menu');if(toggle)toggle.onclick=()=>nav.classList.toggle('open');document.querySelectorAll('form[data-demo]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault();if(!f.reportValidity())return;const n=f.querySelector('.notice');n.textContent=f.dataset.demo==='employer'?'Votre compte employeur est actif. Votre offre sera ensuite vérifiée avant publication.':'Votre dossier est envoyé. L’équipe Agrojobers le validera avant sa publication.';n.style.display='block'}));const q=document.querySelector('[data-search]');if(q)q.oninput=()=>document.querySelectorAll('[data-card]').forEach(c=>c.hidden=!c.textContent.toLowerCase().includes(q.value.toLowerCase()))})();
+(() => {
+  const style = document.createElement('style');
+  style.textContent = ".logo{font-size:0!important;width:170px!important;height:64px!important;flex:0 0 170px!important;background:url('assets/logo-agrojobers.jpg') center/contain no-repeat!important;display:block!important}.logo-mark,.logo span{display:none!important}.links a.active{color:#5f912d;position:relative}.links a.active:after{content:'';position:absolute;left:0;right:0;bottom:-30px;height:3px;background:#b9df58;border-radius:3px}.top .current-page{font-weight:700;color:#fff}@media(max-width:800px){.logo{width:135px!important;height:55px!important;flex-basis:135px!important}.links a.active:after{display:none}}";
+  document.head.append(style);
+
+  if (location.pathname.endsWith('index.html') || location.pathname.endsWith('/')) {
+    const demoProfiles = document.createElement('script');
+    demoProfiles.src = 'demo-content.js';
+    document.head.append(demoProfiles);
+  }
+
+  const links = document.querySelector('.links');
+  if (links && !links.querySelector('a[href="employeurs.html"]')) {
+    const employers = document.createElement('a');
+    employers.href = 'employeurs.html';
+    employers.textContent = 'Voir les employeurs';
+    links.insertBefore(employers, links.querySelector('a[href="poster-offre.html"]'));
+  }
+
+  const file = location.pathname.split('/').pop() || 'index.html';
+  const labels = {
+    'index.html': 'Accueil', 'professionnels.html': 'Professionnels', 'prestataires.html': 'Prestataires',
+    'employeurs.html': 'Employeurs', 'poster-offre.html': 'Publier une offre', 'blog.html': 'Blog',
+    'connexion.html': 'Connexion', 'inscription.html': 'Inscription',
+    'inscription-professionnel.html': 'Inscription professionnel',
+    'inscription-prestataire.html': 'Inscription prestataire',
+    'inscription-employeur.html': 'Inscription employeur', 'profil.html': 'Profil professionnel',
+    'compte.html': 'Mon espace'
+  };
+  document.querySelectorAll('.links a').forEach(link => {
+    if (link.getAttribute('href') === file) link.classList.add('active');
+  });
+
+  const top = document.querySelector('.top');
+  if (top) top.innerHTML = `<span class="current-page">Vous êtes ici : ${labels[file] || 'Agrojobers'}</span><span><a href="tel:+237675998580">📞 +237 675 998 580</a>&nbsp;&nbsp; <a href="mailto:contact.agrojobers@gmail.com">✉ contact.agrojobers@gmail.com</a></span>`;
+
+  document.querySelectorAll('footer').forEach(footer => {
+    footer.innerHTML = '<div><a class="logo" href="index.html"><i class="logo-mark">a</i>agro<span>jobers</span></a><p>Faire grandir l’emploi agricole,<br>un talent à la fois.</p></div><div><b>RECRUTER</b><a href="professionnels.html">Professionnels</a><a href="prestataires.html">Prestataires</a><a href="employeurs.html">Employeurs</a><a href="poster-offre.html">Publier une offre</a></div><div><b>S’INSCRIRE</b><a href="inscription-professionnel.html">Professionnel</a><a href="inscription-prestataire.html">Entreprise prestataire</a><a href="inscription-employeur.html">Employeur</a></div><div><b>CONTACT</b><a href="tel:+237675998580">+237 675 998 580</a><a href="mailto:contact.agrojobers@gmail.com">contact.agrojobers@gmail.com</a></div>';
+  });
+
+  const nav = document.querySelector('.nav');
+  const toggle = document.querySelector('.menu');
+  if (toggle) toggle.onclick = () => nav.classList.toggle('open');
+
+  const search = document.querySelector('[data-search]');
+  if (search) search.oninput = () => document.querySelectorAll('[data-card]').forEach(card => {
+    card.hidden = !card.textContent.toLowerCase().includes(search.value.toLowerCase());
+  });
+})();

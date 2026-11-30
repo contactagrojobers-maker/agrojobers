@@ -20,14 +20,20 @@ Plateforme de mise en relation entre employeurs, professionnels et prestataires 
 ## Connexion Supabase
 
 1. Créez un projet Supabase dans la région la plus proche de vos utilisateurs.
-2. Dans **SQL Editor**, exécutez `supabase/migrations/0001_initial_schema.sql`.
-3. Créez deux buckets Storage : `avatars` (public uniquement pour avatars validés) et `documents` (privé).
-4. Ajoutez les variables de `.env.example` dans Vercel. Ne publiez jamais la clé `SUPABASE_SERVICE_ROLE_KEY` dans le navigateur.
-5. Branchez ensuite le front-end aux API Supabase et aux liens temporaires (signed URLs) pour les CV et diplômes.
+2. Dans **SQL Editor**, exécutez d’abord `supabase/migrations/0001_initial_schema.sql`, puis `supabase/migrations/0002_registration_and_storage_security.sql` et enfin `supabase/migrations/0003_admin_access.sql`.
+3. Les deux buckets Storage sont créés et sécurisés par la seconde migration : `avatars` et `documents` restent privés. Les photos des profils validés deviennent lisibles dans le catalogue, jamais les CV ni les diplômes.
+4. Dans Vercel, ajoutez `SUPABASE_URL` et `SUPABASE_ANON_KEY` aux environnements Production, Preview et Development. Elles sont servies à l’application par `/api/public-config.js`; la clé anon est conçue pour être utilisée côté navigateur avec les règles RLS.
+5. Dans Supabase, ouvrez **Authentication → URL Configuration** et ajoutez votre URL Vercel dans **Site URL** et **Redirect URLs** (par exemple `https://votre-projet.vercel.app/connexion.html`). Sans cela, les e-mails de confirmation ne pourront pas revenir vers le site.
+6. Créez votre premier compte, puis attribuez-lui le rôle administrateur depuis SQL Editor :
+   ```sql
+   update public.profiles
+   set roles = array_append(roles, 'admin'::public.account_role)
+   where id = (select id from auth.users where email = 'votre-email@exemple.com');
+   ```
 
 ## Sécurité avant production
 
-- Mettre en place Supabase Auth (e-mail + mot de passe / OTP) et un rôle administrateur côté base.
+- Mettre en place Turnstile avant une campagne publique pour limiter les inscriptions automatiques.
 - Ne jamais faire confiance aux protections JavaScript côté navigateur pour les accès Premium.
 - Générer les liens de CV uniquement côté serveur après contrôle de l’abonnement Premium.
 - Ajouter la validation anti-spam (Turnstile) aux formulaires publics.

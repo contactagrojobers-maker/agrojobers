@@ -1,0 +1,30 @@
+(() => {
+  const db = window.agrojobersSupabase;
+  if (!db) return;
+  const statusText = { draft: 'Brouillon', pending: 'Dossier en attente de validation', approved: 'Profil validé', rejected: 'Dossier à corriger' };
+  const subscriptionText = { free: 'Formule gratuite', premium: 'Premium actif', expired: 'Premium expiré' };
+  const note = (message, error = false) => { const target = document.querySelector('#document-form .notice'); target.textContent = message; target.style.display = 'block'; target.style.background = error ? '#fff0ed' : '#edf8e8'; target.style.color = error ? '#9b2e1c' : '#275d22'; };
+  const upload = async (bucket, userId, file, prefix) => { const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-'); const path = `${userId}/${prefix}-${crypto.randomUUID()}-${safeName}`; const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type }); if (error) throw error; return path; };
+  async function load() {
+    const { data: { user } } = await db.auth.getUser(); if (!user) { location.href = 'connexion.html'; return; }
+    const [{ data: profile, error }, { count }] = await Promise.all([db.from('profiles').select('*').eq('id', user.id).single(), db.from('jobs').select('*', { count: 'exact', head: true }).eq('employer_id', user.id)]);
+    if (error || !profile) { document.querySelector('#account-title').textContent = 'Votre compte est en cours de préparation.'; return; }
+    document.querySelector('#account-title').textContent = `Bienvenue, ${profile.full_name}.`;
+    document.querySelector('#account-subtitle').textContent = profile.roles.includes('employer') ? 'Vous pouvez publier et suivre vos offres depuis cet espace.' : 'Votre dossier est étudié par l’équipe Agrojobers avant publication.';
+    document.querySelector('#account-status').textContent = statusText[profile.validation_status] || profile.validation_status;
+    document.querySelector('#account-subscription').textContent = subscriptionText[profile.subscription_status] || 'Formule gratuite';
+    document.querySelector('#account-jobs').textContent = `${count || 0} offre${count > 1 ? 's' : ''} déposée${count > 1 ? 's' : ''}`;
+  }
+  document.querySelector('#logout').addEventListener('click', async () => { await db.auth.signOut(); location.href = 'index.html'; });
+  document.querySelector('#document-form').addEventListener('submit', async event => {
+    event.preventDefault(); const { data: { user } } = await db.auth.getUser(); if (!user) return;
+    const avatar = document.querySelector('#avatar').files[0]; const files = [...document.querySelector('#documents').files]; if (!avatar && !files.length) return note('Choisissez au moins un fichier.', true);
+    const button = event.currentTarget.querySelector('button'); button.disabled = true;
+    try {
+      if (avatar) { const path = await upload('avatars', user.id, avatar, 'avatar'); const { error } = await db.from('profiles').update({ avatar_path: path }).eq('id', user.id); if (error) throw error; }
+      for (const file of files) { const path = await upload('documents', user.id, file, 'document'); const type = file.name.toLowerCase().includes('cv') ? 'cv' : 'diploma'; const { error } = await db.from('documents').insert({ owner_id: user.id, document_type: type, storage_path: path, is_private: true }); if (error) throw error; }
+      event.currentTarget.reset(); note('Vos fichiers ont été enregistrés de façon privée.');
+    } catch (error) { note(error.message || 'Impossible d’enregistrer les fichiers.', true); } finally { button.disabled = false; }
+  });
+  load();
+})();
