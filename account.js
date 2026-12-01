@@ -7,13 +7,18 @@
   const upload = async (bucket, userId, file, prefix) => { const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-'); const path = `${userId}/${prefix}-${crypto.randomUUID()}-${safeName}`; const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type }); if (error) throw error; return path; };
   async function load() {
     const { data: { user } } = await db.auth.getUser(); if (!user) { location.href = 'connexion.html'; return; }
-    const [{ data: profile, error }, { count }] = await Promise.all([db.from('profiles').select('*').eq('id', user.id).single(), db.from('jobs').select('*', { count: 'exact', head: true }).eq('employer_id', user.id)]);
+    const [{ data: profile, error }, { count }, { data: notifications, error: notificationError }] = await Promise.all([db.from('profiles').select('*').eq('id', user.id).single(), db.from('jobs').select('*', { count: 'exact', head: true }).eq('employer_id', user.id), db.from('notifications').select('id,title,body,created_at').is('read_at', null).order('created_at', { ascending: false })]);
     if (error || !profile) { document.querySelector('#account-title').textContent = 'Votre compte est en cours de préparation.'; return; }
     document.querySelector('#account-title').textContent = `Bienvenue, ${profile.full_name}.`;
     document.querySelector('#account-subtitle').textContent = profile.roles.includes('employer') ? 'Vous pouvez publier et suivre vos offres depuis cet espace.' : 'Votre dossier est étudié par l’équipe Agrojobers avant publication.';
     document.querySelector('#account-status').textContent = statusText[profile.validation_status] || profile.validation_status;
     document.querySelector('#account-subscription').textContent = subscriptionText[profile.subscription_status] || 'Formule gratuite';
     document.querySelector('#account-jobs').textContent = `${count || 0} offre${count > 1 ? 's' : ''} déposée${count > 1 ? 's' : ''}`;
+    if (!notificationError && notifications?.length) {
+      const section = document.createElement('section'); section.className = 'form-card'; section.style.marginTop = '28px'; section.innerHTML = '<h2>Vos notifications</h2>';
+      notifications.forEach(notification => { const item = document.createElement('div'); item.className = 'notice'; item.style.display = 'block'; item.innerHTML = `<b></b><br><span></span>`; item.querySelector('b').textContent = notification.title; item.querySelector('span').textContent = notification.body; section.append(item); });
+      document.querySelector('#document-form').closest('.form-card').insertAdjacentElement('beforebegin', section);
+    }
   }
   document.querySelector('#logout').addEventListener('click', async () => { await db.auth.signOut(); location.href = 'index.html'; });
   document.querySelector('#document-form').addEventListener('submit', async event => {
