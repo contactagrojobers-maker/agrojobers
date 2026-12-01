@@ -48,6 +48,11 @@
 
   const nav = document.querySelector('.nav');
   const toggle = document.querySelector('.menu');
+  document.querySelectorAll('input[name="consent_whatsapp_group"]').forEach(input => {
+    input.required = false;
+    const label = input.closest('label');
+    if (label && !label.textContent.includes('facultatif')) label.append(' (facultatif)');
+  });
   if (nav && !document.querySelector('.quick-actions')) {
     const quickActions = document.createElement('nav');
     quickActions.className = 'quick-actions';

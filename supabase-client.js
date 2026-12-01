@@ -33,14 +33,14 @@
     const metadata = { registration_type: kind, full_name: name, phone: clean(data.get('telephone')), whatsapp_phone: clean(data.get('whatsapp')), city: clean(data.get('ville')), bio: clean(data.get('bio') || data.get('presentation') || data.get('activite')), skills: split(data.get('competences')), services: split(data.get('services')), guarantor_name: clean(data.get('garant')), guarantor_phone: clean(data.get('telephone_garant')), company_name: kind === 'provider' ? name : '', consent_whatsapp_group: data.get('consent_whatsapp_group') === 'on' };
     setBusy(form, true);
     try {
-      const { data: authData, error } = await db.auth.signUp({ email, password, options: { data: metadata, emailRedirectTo: `${location.origin}/connexion.html?confirmed=1` } });
+      const { data: authData, error } = await db.auth.signUp({ email, password, options: { data: metadata, emailRedirectTo: `${location.origin}/connexion.html` } });
       if (error) throw error; if (!authData.user) throw new Error('La création du compte n’a pas abouti.');
       if (!authData.session) { show(form, 'Compte créé. Vérifiez votre e-mail puis connectez-vous pour finaliser votre dossier.'); form.reset(); return; }
       await uploadFiles(form, authData.user.id, kind);
       const savedOffer = localStorage.getItem('agrojobers_pending_offer');
       if (kind === 'employer' && savedOffer) { await submitOffer(authData.user, JSON.parse(savedOffer)); show(form, 'Votre compte est créé et votre offre est transmise à Agrojobers pour validation.'); setTimeout(() => location.href = 'compte.html?offer=submitted', 1300); return; }
       show(form, kind === 'employer' ? 'Votre compte employeur est créé. Vous pouvez maintenant publier une offre.' : 'Votre dossier est envoyé. Il sera visible après validation par Agrojobers.'); setTimeout(() => location.href = kind === 'employer' ? 'poster-offre.html' : 'compte.html', 1300);
-    } catch (error) { show(form, /invalid api key/i.test(error.message || '') ? 'Configuration Supabase invalide : vérifiez la clé publique dans Vercel.' : (error.message || 'Une erreur est survenue. Réessayez.'), 'error'); }
+    } catch (error) { const message = error.message || ''; show(form, /invalid api key/i.test(message) ? 'Configuration Supabase invalide : vérifiez la clé publique dans Vercel.' : /invalid path specified/i.test(message) ? 'L’adresse de confirmation e-mail doit être autorisée dans Supabase. Contactez Agrojobers ou réessayez après configuration.' : (message || 'Une erreur est survenue. Réessayez.'), 'error'); }
     finally { setBusy(form, false); }
   }
   document.querySelectorAll('form[data-registration]').forEach(form => form.addEventListener('submit', event => { event.preventDefault(); register(form, form.dataset.registration); }));
