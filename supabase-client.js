@@ -3,10 +3,12 @@
   if (!config || !window.supabase) return;
   const db = window.supabase.createClient(config.url, config.key);
   window.agrojobersSupabase = db;
+  const feedbackStyle = document.createElement('link'); feedbackStyle.rel = 'stylesheet'; feedbackStyle.href = 'feedback-modal.css'; document.head.append(feedbackStyle);
   const clean = value => String(value || '').trim();
   const split = value => clean(value).split(',').map(item => item.trim()).filter(Boolean);
   const phonePattern = /^\+237\s?(?:[26]\d{2}\s?\d{3}\s?\d{3})$/;
   const show = (form, message, kind = 'success') => { let notice = form.querySelector('.notice'); if (!notice) { notice = document.createElement('div'); notice.className = 'notice'; form.append(notice); } notice.textContent = message; notice.style.display = 'block'; notice.style.background = kind === 'error' ? '#fff0ed' : '#edf8e8'; notice.style.color = kind === 'error' ? '#9b2e1c' : '#275d22'; };
+  const modal = (title, message) => { const dialog = document.createElement('section'); dialog.className = 'feedback-modal'; dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true'); dialog.innerHTML = `<div class="feedback-modal__card"><div class="feedback-modal__icon">✓</div><h2></h2><p></p><button class="btn" type="button">J’ai compris</button></div>`; dialog.querySelector('h2').textContent = title; dialog.querySelector('p').textContent = message; dialog.querySelector('button').onclick = () => dialog.remove(); document.body.append(dialog); };
   const setBusy = (form, busy) => { const button = form.querySelector('button[type="submit"], button:not([type])'); if (button) { button.disabled = busy; button.dataset.label ||= button.textContent; button.textContent = busy ? 'Traitement en cours…' : button.dataset.label; } };
   const formatPhone = value => { let digits = String(value || '').replace(/\D/g, ''); if (digits.startsWith('237')) digits = digits.slice(3); return digits ? `+237 ${digits.slice(0, 3)}${digits.length > 3 ? ` ${digits.slice(3, 6)}` : ''}${digits.length > 6 ? ` ${digits.slice(6, 9)}` : ''}` : ''; };
   const configurePhones = () => document.querySelectorAll('input[name="telephone"],input[name="whatsapp"],input[name="telephone_garant"]').forEach(input => {
@@ -35,11 +37,11 @@
     try {
       const { data: authData, error } = await db.auth.signUp({ email, password, options: { data: metadata, emailRedirectTo: `${location.origin}/connexion.html` } });
       if (error) throw error; if (!authData.user) throw new Error('La création du compte n’a pas abouti.');
-      if (!authData.session) { show(form, 'Compte créé. Vérifiez votre e-mail puis connectez-vous pour finaliser votre dossier.'); form.reset(); return; }
+      if (!authData.session) { show(form, 'Votre inscription est enregistrée. Vérifiez votre e-mail pour activer votre compte.'); modal('Votre inscription est enregistrée', 'Un e-mail vient de vous être envoyé. Cliquez sur le bouton « Confirmer mon adresse e-mail », puis connectez-vous pour accéder à votre espace Agrojobers.'); form.reset(); return; }
       await uploadFiles(form, authData.user.id, kind);
       const savedOffer = localStorage.getItem('agrojobers_pending_offer');
-      if (kind === 'employer' && savedOffer) { await submitOffer(authData.user, JSON.parse(savedOffer)); show(form, 'Votre compte est créé et votre offre est transmise à Agrojobers pour validation.'); setTimeout(() => location.href = 'compte.html?offer=submitted', 1300); return; }
-      show(form, kind === 'employer' ? 'Votre compte employeur est créé. Vous pouvez maintenant publier une offre.' : 'Votre dossier est envoyé. Il sera visible après validation par Agrojobers.'); setTimeout(() => location.href = kind === 'employer' ? 'poster-offre.html' : 'compte.html', 1300);
+      if (kind === 'employer' && savedOffer) { await submitOffer(authData.user, JSON.parse(savedOffer)); show(form, 'Votre compte est créé et votre offre est transmise à Agrojobers pour validation.'); modal('Compte créé, offre transmise', 'Votre offre est maintenant en attente de validation par Agrojobers. Vous serez notifié dès sa publication.'); setTimeout(() => location.href = 'compte.html?offer=submitted', 1800); return; }
+      const confirmation = kind === 'employer' ? 'Votre compte employeur est prêt. Vous pouvez publier une offre agricole.' : 'Votre dossier est transmis à Agrojobers. Il sera visible après validation par notre équipe.'; show(form, confirmation); modal('Votre inscription est enregistrée', confirmation); setTimeout(() => location.href = kind === 'employer' ? 'poster-offre.html' : 'compte.html', 1800);
     } catch (error) { const message = error.message || ''; show(form, /invalid api key/i.test(message) ? 'Configuration Supabase invalide : vérifiez la clé publique dans Vercel.' : /invalid path specified/i.test(message) ? 'L’adresse de confirmation e-mail doit être autorisée dans Supabase. Contactez Agrojobers ou réessayez après configuration.' : (message || 'Une erreur est survenue. Réessayez.'), 'error'); }
     finally { setBusy(form, false); }
   }

@@ -24,6 +24,12 @@
     employers.textContent = 'Voir les employeurs';
     links.insertBefore(employers, links.querySelector('a[href="poster-offre.html"]'));
   }
+  if (links && !links.querySelector('a[href="a-propos.html"]')) {
+    const about = document.createElement('a');
+    about.href = 'a-propos.html';
+    about.textContent = 'À propos';
+    links.append(about);
+  }
 
   const file = location.pathname.split('/').pop() || 'index.html';
   const labels = {
@@ -33,7 +39,7 @@
     'inscription-professionnel.html': 'Inscription professionnel',
     'inscription-prestataire.html': 'Inscription prestataire',
     'inscription-employeur.html': 'Inscription employeur', 'profil.html': 'Profil professionnel',
-    'compte.html': 'Mon espace'
+    'compte.html': 'Mon espace', 'a-propos.html': 'À propos d’Agrojobers'
   };
   document.querySelectorAll('.links a').forEach(link => {
     if (link.getAttribute('href') === file) link.classList.add('active');
@@ -43,7 +49,7 @@
   if (top) top.innerHTML = `<span class="current-page">Vous êtes ici : ${labels[file] || 'Agrojobers'}</span><span><a href="tel:+237675998580">📞 +237 675 998 580</a>&nbsp;&nbsp; <a href="mailto:contact.agrojobers@gmail.com">✉ contact.agrojobers@gmail.com</a></span>`;
 
   document.querySelectorAll('footer').forEach(footer => {
-    footer.innerHTML = '<div><a class="logo" href="index.html"><i class="logo-mark">a</i>agro<span>jobers</span></a><p>Faire grandir l’emploi agricole,<br>un talent à la fois.</p></div><div><b>RECRUTER</b><a href="professionnels.html">Professionnels</a><a href="prestataires.html">Prestataires</a><a href="employeurs.html">Employeurs</a><a href="poster-offre.html">Publier une offre</a></div><div><b>S’INSCRIRE</b><a href="inscription-professionnel.html">Professionnel</a><a href="inscription-prestataire.html">Entreprise prestataire</a><a href="inscription-employeur.html">Employeur</a></div><div><b>CONTACT</b><a href="tel:+237675998580">+237 675 998 580</a><a href="mailto:contact.agrojobers@gmail.com">contact.agrojobers@gmail.com</a></div>';
+    footer.innerHTML = '<div><a class="logo" href="index.html"><i class="logo-mark">a</i>agro<span>jobers</span></a><p>Faire grandir l’emploi agricole,<br>un talent à la fois.</p></div><div><b>RECRUTER</b><a href="professionnels.html">Professionnels</a><a href="prestataires.html">Prestataires</a><a href="employeurs.html">Employeurs</a><a href="poster-offre.html">Publier une offre</a></div><div><b>S’INSCRIRE</b><a href="inscription-professionnel.html">Professionnel</a><a href="inscription-prestataire.html">Entreprise prestataire</a><a href="inscription-employeur.html">Employeur</a><a href="a-propos.html">À propos</a></div><div><b>CONTACT</b><a href="tel:+237675998580">+237 675 998 580</a><a href="mailto:contact.agrojobers@gmail.com">contact.agrojobers@gmail.com</a><a href="admin.html">Accès administration</a></div>';
   });
 
   const nav = document.querySelector('.nav');
@@ -79,6 +85,12 @@
     nav.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
       if (innerWidth <= 800) { nav.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'Ouvrir le menu'); toggle.textContent = '☰'; }
     }));
+  }
+  if (file === 'connexion.html') {
+    const loginForm = document.querySelector('form[data-login]');
+    if (loginForm && !loginForm.querySelector('[data-admin-entry]')) {
+      const adminEntry = document.createElement('a'); adminEntry.href = 'admin.html'; adminEntry.dataset.adminEntry = 'true'; adminEntry.textContent = 'Accès administrateur'; adminEntry.style.cssText = 'display:block;margin-top:18px;font-size:12px;font-weight:700;color:#5e8e30;text-align:center'; loginForm.append(adminEntry);
+    }
   }
 
   const search = document.querySelector('[data-search]');
