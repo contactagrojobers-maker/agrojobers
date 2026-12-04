@@ -16,6 +16,13 @@
     document.querySelector('#account-status').textContent = statusText[profile.validation_status] || profile.validation_status;
     document.querySelector('#account-subscription').textContent = subscriptionText[profile.subscription_status] || 'Formule gratuite';
     document.querySelector('#account-jobs').textContent = `${count || 0} offre${count > 1 ? 's' : ''} déposée${count > 1 ? 's' : ''}`;
+    if (profile.moderation_note && profile.validation_status === 'rejected') {
+      document.querySelector('#account-subtitle').textContent = `Votre dossier doit être corrigé : ${profile.moderation_note}`;
+    }
+    if (profile.roles.includes('employer') || profile.roles.includes('admin')) {
+      const reviewCard = document.createElement('article'); reviewCard.className = 'choice'; reviewCard.innerHTML = '<i>★</i><h3>Donner un avis</h3><p>Évaluez une collaboration avec un professionnel ou un prestataire.</p><a class="btn" href="laisser-avis.html">Laisser un avis →</a>';
+      document.querySelector('.choice-grid').append(reviewCard);
+    }
     if (!notificationError && notifications?.length) {
       const section = document.createElement('section'); section.className = 'form-card'; section.style.marginTop = '28px'; section.innerHTML = '<h2>Vos notifications</h2>';
       notifications.forEach(notification => { const item = document.createElement('div'); item.className = 'notice'; item.style.display = 'block'; item.innerHTML = `<b></b><br><span></span>`; item.querySelector('b').textContent = notification.title; item.querySelector('span').textContent = notification.body; section.append(item); });

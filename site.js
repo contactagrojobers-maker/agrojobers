@@ -97,4 +97,20 @@
   if (search) search.oninput = () => document.querySelectorAll('[data-card]').forEach(card => {
     card.hidden = !card.textContent.toLowerCase().includes(search.value.toLowerCase());
   });
+
+  const loadScript = src => new Promise((resolve, reject) => { const current = [...document.scripts].find(script => script.src.endsWith(src)); if (current) { const ready = src.includes('public-config') ? window.AGROJOBERS_SUPABASE_CONFIG : window.supabase; if (ready) return resolve(); current.addEventListener('load', resolve, { once: true }); current.addEventListener('error', reject, { once: true }); return; } const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = reject; document.head.append(script); });
+  const hydrateSessionNavigation = async () => {
+    if (!nav || file === 'admin.html') return;
+    try {
+      if (!window.AGROJOBERS_SUPABASE_CONFIG) await loadScript('/api/public-config.js');
+      if (!window.supabase) await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+      const config = window.AGROJOBERS_SUPABASE_CONFIG; if (!config) return;
+      const db = window.agrojobersSupabase || window.supabase.createClient(config.url, config.key);
+      const { data: { session } } = await db.auth.getSession(); if (!session) return;
+      const actions = nav.querySelector('.actions');
+      if (actions) { actions.replaceChildren(); const account = document.createElement('a'); account.href = 'compte.html'; account.textContent = 'Mon espace'; const logout = document.createElement('a'); logout.href = '#'; logout.className = 'btn'; logout.textContent = 'Déconnexion'; logout.onclick = async event => { event.preventDefault(); await db.auth.signOut(); location.href = 'index.html'; }; actions.append(account, logout); }
+      document.querySelectorAll('.quick-actions a[href="connexion.html"],.quick-actions a[href="inscription.html"]').forEach(link => { if (link.href.endsWith('connexion.html')) { link.href = 'compte.html'; link.textContent = 'Mon espace'; } else { link.href = '#'; link.textContent = 'Déconnexion'; link.onclick = async event => { event.preventDefault(); await db.auth.signOut(); location.href = 'index.html'; }; } });
+    } catch (_) { /* The public navigation remains available if Auth is temporarily unavailable. */ }
+  };
+  hydrateSessionNavigation();
 })();
