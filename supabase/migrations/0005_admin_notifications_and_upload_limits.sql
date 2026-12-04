@@ -74,3 +74,25 @@ drop trigger if exists admin_notification_on_job_created on public.jobs;
 create trigger admin_notification_on_job_created
   after insert on public.jobs
   for each row execute procedure public.notify_admin_new_job();
+
+-- Members receive an in-app notification when an administrator approves a profile.
+create or replace function public.notify_profile_approval()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.validation_status is distinct from 'approved'::public.validation_status
+     and new.validation_status = 'approved'::public.validation_status then
+    insert into public.notifications (recipient_id, title, body)
+    values (
+      new.id,
+      'Votre profil est validé',
+      'Votre dossier a été validé par Agrojobers. Votre profil est désormais visible sur la plateforme.'
+    );
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profile_approval_notification on public.profiles;
+create trigger profile_approval_notification
+  after update of validation_status on public.profiles
+  for each row execute procedure public.notify_profile_approval();
