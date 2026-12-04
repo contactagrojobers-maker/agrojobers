@@ -18,7 +18,12 @@
     await addScript('/api/public-config.js'); await addScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
     if (!window.AGROJOBERS_SUPABASE_CONFIG) throw new Error('Configuration Supabase indisponible. Vérifiez les variables Vercel.');
     const db = window.supabase.createClient(window.AGROJOBERS_SUPABASE_CONFIG.url, window.AGROJOBERS_SUPABASE_CONFIG.key);
-    const { data: { user }, error: authError } = await db.auth.getUser(); if (authError) throw authError; if (!user) { location.href = 'connexion.html?next=admin.html'; return; }
+    // Une session peut avoir expiré entre la connexion et l'ouverture du tableau de bord.
+    // Dans ce cas, on renvoie simplement vers la connexion plutôt que d'afficher une erreur Supabase.
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) { location.href = 'connexion.html?next=admin.html'; return; }
+    const { data: { user }, error: authError } = await db.auth.getUser();
+    if (authError || !user) { await db.auth.signOut(); location.href = 'connexion.html?next=admin.html'; return; }
     const { data: me, error: meError } = await db.from('profiles').select('full_name, roles').eq('id', user.id).single(); if (meError) throw meError;
     if (!me?.roles?.includes('admin')) { document.querySelector('main').innerHTML = '<section class="panel"><p class="kicker">ACCÈS PROTÉGÉ</p><h2>Cet espace est réservé aux administrateurs.</h2><p>Connectez-vous avec le compte administrateur Agrojobers ou contactez la direction.</p><a class="approve" href="index.html">Retour au site</a></section>'; side.style.display = 'none'; return; }
     setText('header h1', `Bonjour, ${safeText(me.full_name)} 👋`); setText('#admin-name', me.full_name); setText('#admin-date', new Intl.DateTimeFormat('fr-CM', { dateStyle: 'full' }).format(new Date()));
