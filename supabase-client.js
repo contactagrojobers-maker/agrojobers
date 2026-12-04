@@ -49,8 +49,25 @@
   const login = document.querySelector('form[data-login]');
   if (login) {
     const params = new URLSearchParams(location.search); if (params.get('reason') === 'offer') show(login, 'Pour que votre offre soit publiée, connectez-vous si vous avez déjà un compte ou inscrivez-vous comme employeur.');
-    login.addEventListener('submit', async event => { event.preventDefault(); if (!login.reportValidity()) return; const data = new FormData(login); setBusy(login, true); try { const { data: authData, error } = await db.auth.signInWithPassword({ email: clean(data.get('email')).toLowerCase(), password: clean(data.get('password')) }); if (error) throw error; const savedOffer = localStorage.getItem('agrojobers_pending_offer'); if (savedOffer) { await submitOffer(authData.user, JSON.parse(savedOffer)); location.href = 'compte.html?offer=submitted'; return; } const next = params.get('next'); location.href = next === 'poster-offre.html' || next === 'admin.html' ? next : 'compte.html'; } catch (error) { show(login, error.message || 'Connexion impossible.', 'error'); } finally { setBusy(login, false); } });
+    login.addEventListener('submit', async event => { event.preventDefault(); if (!login.reportValidity()) return; const data = new FormData(login); setBusy(login, true); try { const { data: authData, error } = await db.auth.signInWithPassword({ email: clean(data.get('email')).toLowerCase(), password: clean(data.get('password')) }); if (error) throw error; const savedOffer = localStorage.getItem('agrojobers_pending_offer'); if (savedOffer) { await submitOffer(authData.user, JSON.parse(savedOffer)); location.href = 'compte.html?offer=submitted'; return; } const next = params.get('next'); location.href = next === 'poster-offre.html' || next === 'admin.html' ? next : 'compte.html'; } catch (error) { show(login, /invalid login credentials/i.test(error.message || '') ? 'Adresse e-mail ou mot de passe incorrect. Utilisez « Mot de passe oublié ? » si nécessaire.' : (error.message || 'Connexion impossible.'), 'error'); } finally { setBusy(login, false); } });
   }
+  const recoveryRequest = document.querySelector('form[data-password-recovery-request]');
+  const passwordReset = document.querySelector('form[data-password-reset]');
+  const showPasswordReset = () => { if (passwordReset) { passwordReset.hidden = false; if (recoveryRequest) recoveryRequest.hidden = true; } };
+  if (location.hash.includes('type=recovery')) showPasswordReset();
+  db.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') showPasswordReset(); });
+  if (recoveryRequest) recoveryRequest.addEventListener('submit', async event => {
+    event.preventDefault(); if (!recoveryRequest.reportValidity()) return; const email = clean(new FormData(recoveryRequest).get('email')).toLowerCase(); setBusy(recoveryRequest, true);
+    try { const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/mot-de-passe-oublie.html` }); if (error) throw error; show(recoveryRequest, 'Si cette adresse correspond à un compte, un e-mail de réinitialisation vient d’être envoyé. Vérifiez aussi vos courriers indésirables.'); }
+    catch (error) { show(recoveryRequest, error.message || 'Impossible d’envoyer le lien. Réessayez plus tard.', 'error'); }
+    finally { setBusy(recoveryRequest, false); }
+  });
+  if (passwordReset) passwordReset.addEventListener('submit', async event => {
+    event.preventDefault(); if (!passwordReset.reportValidity()) return; const values = new FormData(passwordReset); const password = clean(values.get('password')); if (password !== clean(values.get('password_confirmation'))) return show(passwordReset, 'Les deux mots de passe ne correspondent pas.', 'error'); setBusy(passwordReset, true);
+    try { const { error } = await db.auth.updateUser({ password }); if (error) throw error; show(passwordReset, 'Votre mot de passe a été enregistré. Vous pouvez maintenant vous connecter.'); await db.auth.signOut(); setTimeout(() => location.href = 'connexion.html', 1400); }
+    catch (error) { show(passwordReset, error.message || 'Le lien a expiré. Demandez un nouveau lien.', 'error'); }
+    finally { setBusy(passwordReset, false); }
+  });
   const job = document.querySelector('form[data-job]');
   if (job) job.addEventListener('submit', async event => { event.preventDefault(); if (!job.reportValidity()) return; const offer = offerPayload(job); setBusy(job, true); try { const { data: sessionData } = await db.auth.getUser(); if (!sessionData.user) { localStorage.setItem('agrojobers_pending_offer', JSON.stringify(offer)); location.href = 'connexion.html?next=poster-offre.html&reason=offer'; return; } await submitOffer(sessionData.user, offer); show(job, 'Votre offre a été transmise à Agrojobers pour validation. Vous serez notifié dès sa publication.'); job.reset(); } catch (error) { show(job, error.message || 'Envoi impossible.', 'error'); } finally { setBusy(job, false); } });
 })();
