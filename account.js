@@ -4,7 +4,9 @@
   const statusText = { draft: 'Brouillon', pending: 'Dossier en attente de validation', approved: 'Profil validé', rejected: 'Dossier à corriger' };
   const subscriptionText = { free: 'Formule gratuite', premium: 'Premium actif', expired: 'Premium expiré' };
   const note = (message, error = false) => { const target = document.querySelector('#document-form .notice'); target.textContent = message; target.style.display = 'block'; target.style.background = error ? '#fff0ed' : '#edf8e8'; target.style.color = error ? '#9b2e1c' : '#275d22'; };
-  const upload = async (bucket, userId, file, prefix) => { const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-'); const path = `${userId}/${prefix}-${crypto.randomUUID()}-${safeName}`; const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type }); if (error) throw error; return path; };
+  const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']); const documentTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+  const validateFile = (file, bucket) => { const isAvatar = bucket === 'avatars'; const allowed = isAvatar ? imageTypes : documentTypes; const maxSize = isAvatar ? 5 * 1024 * 1024 : 10 * 1024 * 1024; if (!allowed.has(file.type)) return isAvatar ? 'La photo doit être au format JPG, PNG ou WebP.' : 'Les documents doivent être en PDF, JPG, PNG ou WebP.'; return file.size > maxSize ? (isAvatar ? 'La photo ne doit pas dépasser 5 Mo.' : 'Chaque document ne doit pas dépasser 10 Mo.') : ''; };
+  const upload = async (bucket, userId, file, prefix) => { const validationError = validateFile(file, bucket); if (validationError) throw new Error(validationError); const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-'); const path = `${userId}/${prefix}-${crypto.randomUUID()}-${safeName}`; const { error } = await db.storage.from(bucket).upload(path, file, { contentType: file.type }); if (error) throw error; return path; };
   async function load() {
     const { data: { user } } = await db.auth.getUser(); if (!user) { location.href = 'connexion.html'; return; }
     const [{ data: profile, error }, { count }, { data: notifications, error: notificationError }] = await Promise.all([db.from('profiles').select('*').eq('id', user.id).single(), db.from('jobs').select('*', { count: 'exact', head: true }).eq('employer_id', user.id), db.from('notifications').select('id,title,body,created_at').is('read_at', null).order('created_at', { ascending: false })]);
@@ -23,7 +25,7 @@
   document.querySelector('#logout').addEventListener('click', async () => { await db.auth.signOut(); location.href = 'index.html'; });
   document.querySelector('#document-form').addEventListener('submit', async event => {
     event.preventDefault(); const { data: { user } } = await db.auth.getUser(); if (!user) return;
-    const avatar = document.querySelector('#avatar').files[0]; const files = [...document.querySelector('#documents').files]; if (!avatar && !files.length) return note('Choisissez au moins un fichier.', true);
+    const avatar = document.querySelector('#avatar').files[0]; const files = [...document.querySelector('#documents').files]; if (!avatar && !files.length) return note('Choisissez au moins un fichier.', true); if (files.length > 5) return note('Vous pouvez envoyer au maximum 5 documents à la fois.', true);
     const button = event.currentTarget.querySelector('button'); button.disabled = true;
     try {
       if (avatar) { const path = await upload('avatars', user.id, avatar, 'avatar'); const { error } = await db.from('profiles').update({ avatar_path: path }).eq('id', user.id); if (error) throw error; }

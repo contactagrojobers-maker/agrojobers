@@ -11,8 +11,17 @@
     const row = document.createElement('div'); row.className = 'request'; const title = document.createElement('b'); title.textContent = item.full_name || item.title || 'Demande';
     const description = document.createElement('span'); description.textContent = type === 'Offre' ? `${item.desired_role || 'Profil'} · ${item.region || 'Cameroun'}` : `${item.city || 'Cameroun'} · Dossier à vérifier`;
     const tag = document.createElement('em'); tag.textContent = type; const action = document.createElement('button'); action.className = 'approve'; action.textContent = type === 'Offre' ? 'Publier' : 'Valider';
-    action.onclick = async () => { action.disabled = true; const { error } = await db.from(type === 'Offre' ? 'jobs' : 'profiles').update({ validation_status: 'approved' }).eq('id', item.id); if (error) { action.disabled = false; action.textContent = 'Réessayer'; setText('#status', error.message); return; } action.textContent = type === 'Offre' ? 'Publié ✓' : 'Validé ✓'; row.style.opacity = '.55'; setText('#status', 'Validation enregistrée. Actualisez la page pour mettre à jour les statistiques.'); };
+    action.onclick = async () => { action.disabled = true; const { error } = await db.from(type === 'Offre' ? 'jobs' : 'profiles').update({ validation_status: 'approved' }).eq('id', item.id); if (error) { action.disabled = false; action.textContent = 'Réessayer'; setText('#status', error.message); return; } await db.from('admin_notifications').update({ read_at: new Date().toISOString() }).eq('subject_id', item.id).is('read_at', null); action.textContent = type === 'Offre' ? 'Publié ✓' : 'Validé ✓'; row.style.opacity = '.55'; setText('#status', 'Validation enregistrée. Actualisez la page pour mettre à jour les statistiques.'); };
     row.append(title, description, tag, action); return row;
+  };
+  const loadAdminNotifications = async db => {
+    let target = document.querySelector('#admin-notifications');
+    if (!target) { const host = document.querySelector('#dashboard .panels section:nth-child(2)'); if (!host) return; target = document.createElement('div'); target.id = 'admin-notifications'; host.append(target); }
+    const { data, error } = await db.from('admin_notifications').select('id,title,body,created_at').is('read_at', null).order('created_at', { ascending: false }).limit(5);
+    if (error) { target.textContent = ''; return; }
+    target.replaceChildren();
+    if (!data?.length) { const empty = document.createElement('p'); empty.textContent = 'Aucune nouvelle notification.'; target.append(empty); return; }
+    data.forEach(notification => { const item = document.createElement('div'); item.className = 'request'; const title = document.createElement('b'); title.textContent = notification.title; const body = document.createElement('span'); body.textContent = notification.body; const date = document.createElement('em'); date.textContent = new Intl.DateTimeFormat('fr-CM', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(notification.created_at)); item.append(title, body, date); target.append(item); });
   };
   async function boot() {
     await addScript('/api/public-config.js'); await addScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
@@ -36,6 +45,7 @@
     const pending = [...(profilesPending.data || []).map(item => ({ item, type: item.roles.includes('provider') ? 'Prestataire' : 'Professionnel' })), ...(jobsPending.data || []).map(item => ({ item, type: 'Offre' }))];
     setText('#pending-badge', pending.length); setText('#pending-summary', `${pending.length} demande${pending.length > 1 ? 's' : ''} réellement en attente de validation.`);
     const list = document.querySelector('#validation'); list.querySelectorAll('.request').forEach(row => row.remove()); if (!pending.length) { const empty = document.createElement('div'); empty.className = 'request'; empty.textContent = 'Aucune demande en attente pour le moment.'; list.append(empty); } pending.forEach(({ item, type }) => list.append(requestRow(item, type, db)));
+    await loadAdminNotifications(db);
   }
   boot().catch(error => { document.querySelector('main').innerHTML = `<section class="panel"><p class="kicker">CONNEXION AUX DONNÉES</p><h2>Les statistiques ne sont pas disponibles.</h2><p>${safeText(error.message)}</p><p>Vérifiez les migrations Supabase, le rôle administrateur et les variables Vercel, puis actualisez.</p></section>`; });
 })();

@@ -6,6 +6,23 @@
   const feedbackStyle = document.createElement('link'); feedbackStyle.rel = 'stylesheet'; feedbackStyle.href = 'feedback-modal.css'; document.head.append(feedbackStyle);
   const clean = value => String(value || '').trim();
   const split = value => clean(value).split(',').map(item => item.trim()).filter(Boolean);
+  const MAX_AVATAR_SIZE = 5 * 1024 * 1024;
+  const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
+  const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  const documentTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+  const validateFile = (file, kind) => {
+    if (!file) return '';
+    const isAvatar = kind === 'avatar'; const allowed = isAvatar ? imageTypes : documentTypes; const maxSize = isAvatar ? MAX_AVATAR_SIZE : MAX_DOCUMENT_SIZE;
+    if (!allowed.has(file.type)) return isAvatar ? 'La photo doit être au format JPG, PNG ou WebP.' : 'Les documents doivent être en PDF, JPG, PNG ou WebP.';
+    if (file.size > maxSize) return isAvatar ? 'La photo ne doit pas dépasser 5 Mo.' : 'Chaque document ne doit pas dépasser 10 Mo.';
+    return '';
+  };
+  const validateFiles = form => {
+    const photo = form.querySelector('input[type="file"][accept*="image"]')?.files?.[0]; const photoError = validateFile(photo, 'avatar'); if (photoError) return photoError;
+    const documents = [...form.querySelectorAll('input[type="file"][multiple]')].flatMap(input => [...input.files]);
+    if (documents.length > 5) return 'Vous pouvez envoyer au maximum 5 documents à la fois.';
+    return documents.map(file => validateFile(file, 'document')).find(Boolean) || '';
+  };
   const phonePattern = /^\+237\s?(?:[26]\d{2}\s?\d{3}\s?\d{3})$/;
   const show = (form, message, kind = 'success') => { let notice = form.querySelector('.notice'); if (!notice) { notice = document.createElement('div'); notice.className = 'notice'; form.append(notice); } notice.textContent = message; notice.style.display = 'block'; notice.style.background = kind === 'error' ? '#fff0ed' : '#edf8e8'; notice.style.color = kind === 'error' ? '#9b2e1c' : '#275d22'; };
   const modal = (title, message) => { const dialog = document.createElement('section'); dialog.className = 'feedback-modal'; dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true'); dialog.innerHTML = `<div class="feedback-modal__card"><div class="feedback-modal__icon">✓</div><h2></h2><p></p><button class="btn" type="button">J’ai compris</button></div>`; dialog.querySelector('h2').textContent = title; dialog.querySelector('p').textContent = message; dialog.querySelector('button').onclick = () => dialog.remove(); document.body.append(dialog); };
@@ -20,7 +37,7 @@
   const validatePhones = form => { let valid = true; form.querySelectorAll('input[name="telephone"],input[name="whatsapp"],input[name="telephone_garant"]').forEach(input => { if (input.value) input.value = formatPhone(input.value); const incorrect = input.value && !phonePattern.test(input.value); input.setCustomValidity(incorrect ? 'Utilisez un numéro camerounais valide au format +237 6XX XXX XXX.' : ''); valid &&= !incorrect; }); return valid; };
   const offerPayload = form => { const values = new FormData(form); return { title: clean(values.get('poste')), region: clean(values.get('region')), desired_role: clean(values.get('niveau')), description: `${clean(values.get('description'))}\n\nMode de recrutement : ${clean(values.get('service'))}` }; };
   const submitOffer = async (user, offer) => { const { error } = await db.from('jobs').insert({ employer_id: user.id, ...offer, validation_status: 'pending' }); if (error) throw error; localStorage.removeItem('agrojobers_pending_offer'); };
-  const upload = async (bucket, userId, file, category) => { if (!file) return null; const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-'); const path = `${userId}/${category}-${crypto.randomUUID()}-${safeName}`; const { error } = await db.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type }); if (error) throw error; return path; };
+  const upload = async (bucket, userId, file, category) => { if (!file) return null; const validationError = validateFile(file, bucket === 'avatars' ? 'avatar' : 'document'); if (validationError) throw new Error(validationError); const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]/g, '-'); const path = `${userId}/${category}-${crypto.randomUUID()}-${safeName}`; const { error } = await db.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type }); if (error) throw error; return path; };
   async function uploadFiles(form, userId, kind) {
     const photo = form.querySelector('input[type="file"][accept="image/*"]')?.files?.[0];
     if (photo) { const avatarPath = await upload('avatars', userId, photo, 'avatar'); const { error } = await db.from('profiles').update({ avatar_path: avatarPath }).eq('id', userId); if (error) throw error; }
@@ -29,6 +46,7 @@
   }
   async function register(form, kind) {
     if (!validatePhones(form) || !form.reportValidity()) return;
+    const fileError = validateFiles(form); if (fileError) return show(form, fileError, 'error');
     const data = new FormData(form); const email = clean(data.get('email')).toLowerCase(); const password = clean(data.get('password')); const confirmation = clean(data.get('password_confirmation'));
     if (password.length < 8) return show(form, 'Choisissez un mot de passe d’au moins 8 caractères.', 'error'); if (password !== confirmation) return show(form, 'Les deux mots de passe ne correspondent pas.', 'error');
     const name = kind === 'provider' ? clean(data.get('entreprise')) : `${clean(data.get('nom'))} ${clean(data.get('prenom'))}`.trim();
