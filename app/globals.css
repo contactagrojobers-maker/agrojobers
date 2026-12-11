@@ -55,3 +55,12 @@ input,select,textarea{width:100%;border:1px solid #cedacd;background:#fff;border
 .filterbar{background:#fff;border:1px solid var(--line);padding:12px;border-radius:7px;display:grid;grid-template-columns:1.4fr 1fr auto;gap:8px;margin:0 0 28px}
 .more{margin-top:24px}.profile-card.offer>div{padding:20px}
 @media(max-width:800px){.filterbar{grid-template-columns:1fr}}
+/* Images */
+.illustration{height:340px}
+.page-hero.banner{position:relative;min-height:250px;display:flex;align-items:center;padding:56px max(8vw,28px);background:linear-gradient(90deg,rgba(9,42,26,.9),rgba(9,42,26,.6) 55%,rgba(9,42,26,.1)),var(--img) center/cover}
+.page-hero.banner h1{color:#fff}.page-hero.banner p{color:#e6f0e3}.page-hero.banner .eyebrow{color:#d8ee87}
+.choice{padding-top:0;overflow:hidden}.ch-img{height:170px;margin:0 -22px 4px;overflow:hidden}.ch-img img{width:100%;height:100%;object-fit:cover;transition:transform .3s}.choice:hover .ch-img img{transform:scale(1.04)}
+.pricing-band{background:linear-gradient(rgba(12,52,34,.86),rgba(12,52,34,.86)),url(/images/bandeau-recrutement.webp) center/cover}
+.pc-img{position:relative;height:150px}.pc-img .ini{font:700 34px var(--serif);color:#3f6b2c}
+.pc-img .tag{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.93);color:#2f5a22;font:700 10px var(--sans);padding:4px 9px;border-radius:12px}
+@media(max-width:800px){.illustration{height:260px}.page-hero.banner{min-height:200px;padding:40px 22px}}

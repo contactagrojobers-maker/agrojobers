@@ -7,7 +7,7 @@ export default async function Page({ searchParams }) {
   const items = await listProviders(searchParams);
   return (
     <>
-      <PageHead eyebrow="ENTREPRISES PRESTATAIRES" title="Des entreprises pour vos besoins agricoles." />
+      <PageHead image="/images/banniere-prestataires.webp" eyebrow="ENTREPRISES PRESTATAIRES" title="Des entreprises pour vos besoins agricoles." />
       <main className="wrap">
         <Filter action="/prestataires" sp={searchParams} placeholder="Entreprise, service ou ville" />
         <div className="cards">{items.map(i => <ProviderCard key={i.id} p={i} />)}</div>

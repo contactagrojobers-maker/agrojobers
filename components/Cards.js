@@ -1,11 +1,15 @@
-import { REGIONS, initials, wa } from '../lib/catalogue.js';
+import { REGIONS, domainFor, initials, wa } from '../lib/catalogue.js';
 
-const Cover = ({ name, src }) => (
-  <div className="pc-img">{src ? <img src={src} alt={name} loading="lazy" /> : <span>{initials(name)}</span>}</div>
+const Cover = ({ name, src, domain }) => (
+  <div className="pc-img">
+    {src ? <img src={src} alt={name} loading="lazy" />
+      : domain ? <><img src={`/images/metier-${domain.slug}.webp`} alt="" loading="lazy" /><span className="tag">{domain.label}</span></>
+      : <span className="ini">{initials(name)}</span>}
+  </div>
 );
 
-export const PageHead = ({ eyebrow, title, text }) => (
-  <section className="page-hero small"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{text && <p>{text}</p>}</div></section>
+export const PageHead = ({ eyebrow, title, text, image }) => (
+  <section className={`page-hero small ${image ? 'banner' : ''}`} style={image ? { '--img': `url(${image})` } : undefined}><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{text && <p>{text}</p>}</div></section>
 );
 
 export const Filter = ({ action, sp = {}, placeholder }) => (
@@ -25,7 +29,7 @@ export const Empty = ({ filtered }) => (
 
 export const ProCard = ({ p }) => (
   <article className="profile-card">
-    <Cover name={p.full_name} src={p.photo} />
+    <Cover name={p.full_name} src={p.photo} domain={domainFor(p.job_title, p.skills)} />
     <div>
       <h3>{p.full_name}</h3>
       <p>{p.job_title} · {p.city}</p>
@@ -37,7 +41,7 @@ export const ProCard = ({ p }) => (
 
 export const ProviderCard = ({ p }) => (
   <article className="profile-card">
-    <Cover name={p.company_name} src={p.photo} />
+    <Cover name={p.company_name} src={p.photo} domain={domainFor(p.company_name, p.services, p.description)} />
     <div>
       <h3>{p.company_name}</h3>
       <p>{p.city} · {p.description}</p>
@@ -49,6 +53,7 @@ export const ProviderCard = ({ p }) => (
 
 export const OfferCard = ({ o }) => (
   <article className="profile-card offer">
+    <Cover name={o.title} domain={domainFor(o.title, o.description)} />
     <div>
       <h3>{o.title}</h3>
       <p>{o.city || o.region}</p>

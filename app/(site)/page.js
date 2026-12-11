@@ -23,14 +23,14 @@ export default async function Home() {
           <p>Agrojobers relie les employeurs aux professionnels et entreprises qualifiés pour faire avancer chaque projet agricole au Cameroun.</p>
           <p className="cta"><a className="btn" href="/professionnels">Trouver un profil →</a> <a className="btn outline" href="/rejoindre">Publier une offre</a></p>
         </div>
-        <div className="illustration"><img src="/hero.webp" alt="Professionnelle agricole camerounaise" /></div>
+        <div className="illustration"><img src="/images/accueil-hero.webp" alt="Professionnelle agricole camerounaise" /></div>
       </section>
 
       <section className="wrap">
         <div className="choice-grid">
-          <a className="choice" href="/professionnels"><i>⌕</i><h3>Recruter un professionnel</h3><p>Des profils contrôlés par notre équipe, par métier et par région.</p></a>
-          <a className="choice" href="/prestataires"><i>▦</i><h3>Recruter un prestataire</h3><p>Des entreprises pour vos travaux, votre logistique ou vos conseils.</p></a>
-          <a className="choice" href="/rejoindre"><i>＋</i><h3>Publier une offre</h3><p>Décrivez votre besoin : nous le validons puis le publions.</p></a>
+          <a className="choice" href="/professionnels"><div className="ch-img"><img src="/images/choix-professionnel.webp" alt="" loading="lazy" /></div><h3>Recruter un professionnel</h3><p>Des profils contrôlés par notre équipe, par métier et par région.</p></a>
+          <a className="choice" href="/prestataires"><div className="ch-img"><img src="/images/choix-prestataire.webp" alt="" loading="lazy" /></div><h3>Recruter un prestataire</h3><p>Des entreprises pour vos travaux, votre logistique ou vos conseils.</p></a>
+          <a className="choice" href="/rejoindre"><div className="ch-img"><img src="/images/choix-offre.webp" alt="" loading="lazy" /></div><h3>Publier une offre</h3><p>Décrivez votre besoin : nous le validons puis le publions.</p></a>
         </div>
       </section>
 
