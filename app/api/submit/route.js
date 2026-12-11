@@ -10,7 +10,9 @@ const phone = v => {
   const n = String(v ?? '').replace(/[\s.-]/g, '').replace(/^\+?237/, '');
   return /^[26]\d{8}$/.test(n) ? `+237 ${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}` : null;
 };
-const fail = (message, status = 400) => Response.json({ ok: false, message }, { status });
+const fail = (message, status = 400, detail) => Response.json({ ok: false, message, detail }, { status });
+// Adresse technique (jamais utilisée pour écrire à quelqu'un) : le domaine doit exister pour être accepté par Supabase Auth.
+const AUTH_DOMAIN = 'agrojobers.vercel.app';
 
 async function turnstileOk(token, ip) {
   if (!process.env.TURNSTILE_SECRET_KEY) return true;
@@ -78,11 +80,11 @@ async function handle(request) {
   if (member) {
     // Compte de connexion : l'identifiant est le numéro de téléphone (aucun e-mail envoyé).
     const { data, error } = await db.auth.admin.createUser({
-      email: `${tel.replace(/\D/g, '')}@membres.agrojobers.app`, password, email_confirm: true,
+      email: `m${tel.replace(/\D/g, '')}@${AUTH_DOMAIN}`, password, email_confirm: true,
     });
     if (error) {
       const taken = /already|registered|exists/i.test(error.message);
-      return fail(taken ? 'Ce numéro est déjà inscrit. Utilisez un autre numéro.' : 'Création du compte impossible. Réessayez.', taken ? 409 : 500);
+      return fail(taken ? 'Ce numéro est déjà inscrit. Utilisez un autre numéro.' : 'Création du compte impossible. Réessayez.', taken ? 409 : 500, error.message);
     }
     userId = data.user.id;
     row.user_id = userId;

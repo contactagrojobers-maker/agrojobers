@@ -21,7 +21,7 @@ async function compress(file) {
 
 export default function Form() {
   const [kind, setKind] = useState('professional');
-  const [state, setState] = useState({ busy: false, msg: '' });
+  const [state, setState] = useState({ busy: false, msg: '', detail: '' });
   const [done, setDone] = useState(null);
   const [copied, setCopied] = useState(false);
   const member = kind !== 'offer';
@@ -29,7 +29,7 @@ export default function Form() {
   async function submit(e) {
     e.preventDefault();
     const form = e.currentTarget;
-    setState({ busy: true, msg: '' });
+    setState({ busy: true, msg: '', detail: '' });
     try {
       const data = new FormData(form);
       data.set('kind', kind);
@@ -41,14 +41,14 @@ export default function Form() {
       let json = null;
       try { json = JSON.parse(raw); } catch { /* réponse non JSON : erreur serveur */ }
       if (!json) throw new Error('Le serveur n’a pas répondu correctement (erreur ' + res.status + '). Réessayez ou prévenez l’administrateur.');
-      if (!json.ok) throw new Error(json.message);
+      if (!json.ok) { const err = new Error(json.message); err.detail = json.detail; throw err; }
       setDone({ kind, login: json.login, password });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
-      setState({ busy: false, msg: error.message || 'Une erreur est survenue.' });
+      setState({ busy: false, msg: error.message || 'Une erreur est survenue.', detail: error.detail || '' });
       return;
     }
-    setState({ busy: false, msg: '' });
+    setState({ busy: false, msg: '', detail: '' });
   }
 
   if (done) {
@@ -118,7 +118,7 @@ export default function Form() {
       {member && <Field label="Choisissez un mot de passe (8 caractères minimum)" name="password" type="text" minLength="8" required autoComplete="off" placeholder="Notez-le : il vous servira à vous connecter" />}
       {SITE_KEY && <div className="cf-turnstile" data-sitekey={SITE_KEY} />}
       <button className="btn" disabled={state.busy}>{state.busy ? 'Envoi en cours…' : 'Envoyer mon dossier'}</button>
-      {state.msg && <div className="msg err">{state.msg}</div>}
+      {state.msg && <div className="msg err">{state.msg}{state.detail && <small style={{ display: 'block', marginTop: 6, opacity: .75 }}>Détail technique : {state.detail}</small>}</div>}
     </form>
   );
 }

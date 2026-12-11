@@ -3,6 +3,7 @@ import Detail from './Detail.js';
 
 const years = n => (n > 0 ? `${n} an${n > 1 ? 's' : ''} d’expérience` : null);
 const place = x => [x.city, x.region].filter(Boolean).join(', ');
+const since = d => (d ? new Date(d).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null);
 const domainImage = d => (d ? `/images/metier-${d.slug}.webp` : null);
 
 const Cover = ({ name, src, domain }) => (
@@ -47,7 +48,7 @@ export const ProCard = ({ p }) => {
         {p.bio && <p className="excerpt">{p.bio}</p>}
         <div className="chips">{skills.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={p.full_name} subtitle={p.job_title} image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
-          facts={[['Niveau', LEVELS[p.level]], ['Expérience', years(p.experience_years)], ['Localisation', place(p)]].filter(([, v]) => v)}
+          facts={[['Niveau', LEVELS[p.level]], ['Expérience', years(p.experience_years)], ['Localisation', place(p)], ['Membre depuis', since(p.created_at)]].filter(([, v]) => v)}
           chips={skills} text={p.bio}
           cta={wa(`Bonjour Agrojobers, je souhaite contacter le professionnel « ${p.full_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" />
       </div>
@@ -67,7 +68,7 @@ export const ProviderCard = ({ p }) => {
         {p.description && <p className="excerpt">{p.description}</p>}
         <div className="chips">{services.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={p.company_name} subtitle="Entreprise prestataire" image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
-          facts={[['Localisation', place(p)]].filter(([, v]) => v)} chips={services} text={p.description}
+          facts={[['Localisation', place(p)], ['Membre depuis', since(p.created_at)]].filter(([, v]) => v)} chips={services} text={p.description}
           cta={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" />
       </div>
     </article>
@@ -84,7 +85,7 @@ export const OfferCard = ({ o }) => {
         <p className="meta">{[LEVELS[o.wanted_level], o.city || o.region].filter(Boolean).join(' · ')}</p>
         <p className="excerpt">{o.description}</p>
         <Detail title={o.title} subtitle="Offre d’emploi" image={domainImage(domain)} tag={domain?.label}
-          facts={[['Niveau recherché', LEVELS[o.wanted_level]], ['Localisation', place(o)]].filter(([, v]) => v)} text={o.description}
+          facts={[['Niveau recherché', LEVELS[o.wanted_level]], ['Localisation', place(o)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
           cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel="Postuler via Agrojobers" />
       </div>
     </article>
