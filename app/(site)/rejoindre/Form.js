@@ -1,23 +1,13 @@
 'use client';
 import { useState } from 'react';
 import Script from 'next/script';
+import { compress } from '../../../lib/compress.js';
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 const REGIONS = ['Adamaoua', 'Centre', 'Est', 'Extrême-Nord', 'Littoral', 'Nord', 'Nord-Ouest', 'Ouest', 'Sud', 'Sud-Ouest'];
 const Field = ({ label, name, ...p }) => <label>{label}<input name={name} {...p} /></label>;
 const Region = () => <label>Région<select name="region" required>{REGIONS.map(r => <option key={r}>{r}</option>)}</select></label>;
 const Level = ({ name }) => <label>Niveau<select name={name}><option value="ouvrier">Ouvrier</option><option value="technicien">Technicien</option><option value="ingenieur">Ingénieur</option><option value="autre">Autre</option></select></label>;
-
-// Réduit la photo à 800 px max, en WebP : environ 100 Ko au lieu de plusieurs Mo.
-async function compress(file) {
-  if (!file || !file.size) return null;
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 800 / Math.max(bmp.width, bmp.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  return new Promise(r => canvas.toBlob(b => r(b), 'image/webp', 0.8));
-}
 
 export default function Form() {
   const [kind, setKind] = useState('professional');
@@ -34,7 +24,7 @@ export default function Form() {
       const data = new FormData(form);
       data.set('kind', kind);
       const photo = await compress(data.get('photo'));
-      photo ? data.set('photo', photo, 'photo.webp') : data.delete('photo');
+      photo ? data.set('photo', photo, photo.type === 'image/webp' ? 'photo.webp' : 'photo.jpg') : data.delete('photo');
       const password = String(data.get('password') ?? '');
       const res = await fetch('/api/submit', { method: 'POST', body: data });
       const raw = await res.text();

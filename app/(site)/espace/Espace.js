@@ -42,7 +42,7 @@ export default function Espace() {
     try {
       const fd = new FormData(e.currentTarget);
       const photo = await compress(fd.get('photo'));
-      photo ? fd.set('photo', photo, 'photo.webp') : fd.delete('photo');
+      photo ? fd.set('photo', photo, photo.type === 'image/webp' ? 'photo.webp' : 'photo.jpg') : fd.delete('photo');
       const res = await fetch('/api/member', { method: 'POST', headers: { Authorization: `Bearer ${await token()}` }, body: fd });
       const json = await parse(res);
       if (!json) throw new Error('Le serveur n’a pas répondu correctement (erreur ' + res.status + ').');

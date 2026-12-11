@@ -1,6 +1,7 @@
 import { listOffers } from '../../../lib/catalogue.js';
 import { OfferCard, Filter, PageHead, Empty, isFiltered } from '../../../components/Cards.js';
 
+export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Offres d’emploi | Agrojobers' };
 
 export default async function Page({ searchParams }) {

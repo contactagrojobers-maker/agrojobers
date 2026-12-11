@@ -1,6 +1,7 @@
 import { listPros } from '../../../lib/catalogue.js';
 import { ProCard, Filter, PageHead, Empty, isFiltered } from '../../../components/Cards.js';
 
+export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Professionnels | Agrojobers' };
 
 export default async function Page({ searchParams }) {

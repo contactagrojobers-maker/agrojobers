@@ -1,6 +1,7 @@
 import { listProviders } from '../../../lib/catalogue.js';
 import { ProviderCard, Filter, PageHead, Empty, isFiltered } from '../../../components/Cards.js';
 
+export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Prestataires | Agrojobers' };
 
 export default async function Page({ searchParams }) {

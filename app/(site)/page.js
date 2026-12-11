@@ -1,7 +1,7 @@
 import { listPros, listProviders, listOffers, wa } from '../../lib/catalogue.js';
 import { ProCard, ProviderCard, OfferCard, Empty } from '../../components/Cards.js';
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 const Block = ({ id, tone, eyebrow, title, text, href, children, empty }) => (
   <section className={`sec ${tone}`} id={id}>
