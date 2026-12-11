@@ -24,6 +24,12 @@
     employers.textContent = 'Voir les employeurs';
     links.insertBefore(employers, links.querySelector('a[href="poster-offre.html"]'));
   }
+  if (links && !links.querySelector('a[href="offres.html"]')) {
+    const offers = document.createElement('a');
+    offers.href = 'offres.html';
+    offers.textContent = 'Voir les offres';
+    links.insertBefore(offers, links.querySelector('a[href="poster-offre.html"]'));
+  }
   if (links && !links.querySelector('a[href="a-propos.html"]')) {
     const about = document.createElement('a');
     about.href = 'a-propos.html';
@@ -34,7 +40,7 @@
   const file = location.pathname.split('/').pop() || 'index.html';
   const labels = {
     'index.html': 'Accueil', 'professionnels.html': 'Professionnels', 'prestataires.html': 'Prestataires',
-    'employeurs.html': 'Employeurs', 'poster-offre.html': 'Publier une offre', 'blog.html': 'Blog',
+    'employeurs.html': 'Employeurs', 'offres.html': 'Offres d’emploi', 'poster-offre.html': 'Publier une offre', 'blog.html': 'Blog',
     'connexion.html': 'Connexion', 'inscription.html': 'Inscription',
     'inscription-professionnel.html': 'Inscription professionnel',
     'inscription-prestataire.html': 'Inscription prestataire',
@@ -49,7 +55,7 @@
   if (top) top.innerHTML = `<span class="current-page">Vous êtes ici : ${labels[file] || 'Agrojobers'}</span><span><a href="tel:+237675998580">📞 +237 675 998 580</a>&nbsp;&nbsp; <a href="mailto:contact.agrojobers@gmail.com">✉ contact.agrojobers@gmail.com</a></span>`;
 
   document.querySelectorAll('footer').forEach(footer => {
-    footer.innerHTML = '<div><a class="logo" href="index.html"><i class="logo-mark">a</i>agro<span>jobers</span></a><p>Faire grandir l’emploi agricole,<br>un talent à la fois.</p></div><div><b>RECRUTER</b><a href="professionnels.html">Professionnels</a><a href="prestataires.html">Prestataires</a><a href="employeurs.html">Employeurs</a><a href="poster-offre.html">Publier une offre</a></div><div><b>S’INSCRIRE</b><a href="inscription-professionnel.html">Professionnel</a><a href="inscription-prestataire.html">Entreprise prestataire</a><a href="inscription-employeur.html">Employeur</a><a href="a-propos.html">À propos</a></div><div><b>CONTACT</b><a href="tel:+237675998580">+237 675 998 580</a><a href="mailto:contact.agrojobers@gmail.com">contact.agrojobers@gmail.com</a><a href="admin.html">Accès administration</a></div>';
+    footer.innerHTML = '<div><a class="logo" href="index.html"><i class="logo-mark">a</i>agro<span>jobers</span></a><p>Faire grandir l’emploi agricole,<br>un talent à la fois.</p></div><div><b>RECRUTER</b><a href="professionnels.html">Professionnels</a><a href="prestataires.html">Prestataires</a><a href="offres.html">Offres d’emploi</a><a href="employeurs.html">Employeurs</a><a href="poster-offre.html">Publier une offre</a></div><div><b>S’INSCRIRE</b><a href="inscription-professionnel.html">Professionnel</a><a href="inscription-prestataire.html">Entreprise prestataire</a><a href="inscription-employeur.html">Employeur</a><a href="a-propos.html">À propos</a></div><div><b>CONTACT</b><a href="tel:+237675998580">+237 675 998 580</a><a href="mailto:contact.agrojobers@gmail.com">contact.agrojobers@gmail.com</a><a href="admin.html">Accès administration</a></div>';
   });
 
   const nav = document.querySelector('.nav');
@@ -98,7 +104,7 @@
     card.hidden = !card.textContent.toLowerCase().includes(search.value.toLowerCase());
   });
 
-  const loadScript = src => new Promise((resolve, reject) => { const current = [...document.scripts].find(script => script.src.endsWith(src)); if (current) { const ready = src.includes('public-config') ? window.AGROJOBERS_SUPABASE_CONFIG : window.supabase; if (ready) return resolve(); current.addEventListener('load', resolve, { once: true }); current.addEventListener('error', reject, { once: true }); return; } const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = reject; document.head.append(script); });
+  const loadScript = src => new Promise((resolve, reject) => { const current = [...document.scripts].find(script => script.src.endsWith(src)); if (current) { if (window.supabase || src.includes('public-config')) return resolve(); current.addEventListener('load', resolve, { once: true }); current.addEventListener('error', reject, { once: true }); return; } const script = document.createElement('script'); script.src = src; script.onload = resolve; script.onerror = reject; document.head.append(script); });
   const hydrateSessionNavigation = async () => {
     if (!nav || file === 'admin.html') return;
     try {
@@ -113,4 +119,34 @@
     } catch (_) { /* The public navigation remains available if Auth is temporarily unavailable. */ }
   };
   hydrateSessionNavigation();
+  const loadLiveContent = async () => {
+    if (!['index.html', 'poster-offre.html', 'professionnels.html', 'prestataires.html', 'profil.html'].includes(file)) return;
+    try {
+      if (file === 'professionnels.html') document.querySelector('.cards')?.setAttribute('data-live-profiles', '');
+      if (file === 'prestataires.html') document.querySelector('.choice-grid')?.setAttribute('data-live-profiles', '');
+      if (!window.AGROJOBERS_SUPABASE_CONFIG) await loadScript('/api/public-config.js');
+      if (!window.supabase) await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+      if (!window.agrojobersSupabase) await loadScript('supabase-client.js');
+      const script = file === 'professionnels.html' || file === 'prestataires.html' ? 'directory.js' : file === 'profil.html' ? 'profile-data.js' : 'jobs.js';
+      await loadScript(script);
+    } catch (_) { /* static content remains usable if the data service is unavailable */ }
+  };
+  if (file === 'index.html' && !document.querySelector('[data-live-jobs]')) {
+    const host = document.createElement('section'); host.className = 'wrap'; host.innerHTML = '<div class="heading"><p class="eyebrow">OFFRES D’EMPLOI</p><h2>Des opportunités agricoles près de chez vous.</h2><p>Postulez en quelques clics aux offres validées par Agrojobers.</p><a class="btn outline" href="offres.html">Voir toutes les offres →</a></div><div class="choice-grid" data-live-jobs><p>Chargement des offres disponibles…</p></div>';
+    document.querySelector('main')?.append(host);
+  }
+  if (file === 'index.html') {
+    const pricingText = document.querySelector('.pricing p:not(.eyebrow)');
+    if (pricingText) pricingText.textContent = 'La consultation et le recrutement autonome sont gratuits pendant le lancement. Très bientôt, certaines options employeur deviendront payantes.';
+    const pricingHeading = document.querySelector('.pricing h3'); if (pricingHeading) pricingHeading.textContent = 'Accompagnement Agrojobers';
+  }
+  if (file === 'poster-offre.html' && !document.querySelector('[data-live-jobs]')) {
+    const heading = [...document.querySelectorAll('.heading')].find(node => node.textContent.includes('OFFRES ACTUELLEMENT'));
+    if (heading) { const host = document.createElement('div'); host.className = 'choice-grid'; host.dataset.liveJobs = ''; heading.insertAdjacentElement('afterend', host); }
+  }
+  if (file === 'profil.html') {
+    const back = new URLSearchParams(location.search).get('back') === 'prestataires' ? 'prestataires.html' : 'professionnels.html';
+    const backLink = document.querySelector('.top a'); if (backLink) { backLink.href = back; backLink.textContent = back === 'prestataires.html' ? '← Voir les entreprises' : '← Retour aux profils'; }
+  }
+  loadLiveContent();
 })();
