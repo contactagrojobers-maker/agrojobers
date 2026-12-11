@@ -1,4 +1,8 @@
 import './globals.css';
+import { DM_Sans, Playfair_Display } from 'next/font/google';
+
+const sans = DM_Sans({ subsets: ['latin'], variable: '--f-sans', display: 'swap' });
+const serif = Playfair_Display({ subsets: ['latin'], variable: '--f-serif', display: 'swap' });
 
 export const metadata = {
   title: 'Agrojobers | Emploi agricole au Cameroun',
@@ -8,15 +12,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="fr">
-      <body>
-        <header>
-          <b>agrojobers</b>
-          <a href="/">Accueil</a>
-          <a className="btn sm" href="/rejoindre">S’inscrire / publier</a>
-        </header>
-        <main>{children}</main>
-        <footer>Agrojobers · Plateforme de l’emploi agricole au Cameroun</footer>
-      </body>
+      <body className={`${sans.variable} ${serif.variable}`}>{children}</body>
     </html>
   );
 }

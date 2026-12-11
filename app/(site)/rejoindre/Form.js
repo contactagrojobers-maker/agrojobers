@@ -44,7 +44,7 @@ export default function Form() {
   const Level = ({ name }) => <label>Niveau<select name={name}><option value="ouvrier">Ouvrier</option><option value="technicien">Technicien</option><option value="ingenieur">Ingénieur</option><option value="autre">Autre</option></select></label>;
 
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className="form-card">
       {SITE_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
       <label>Je suis
         <select value={kind} onChange={e => setKind(e.target.value)}>
