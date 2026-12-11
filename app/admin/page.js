@@ -4,7 +4,10 @@ import { createClient } from '@supabase/supabase-js';
 
 const TABLES = { professionals: 'Professionnels', providers: 'Prestataires', job_offers: 'Offres d’emploi', contact_requests: 'Demandes de contact' };
 const WAITING = { professionals: 'pending', providers: 'pending', job_offers: 'pending', contact_requests: 'new' };
-const HIDDEN = ['id', 'created_at', 'updated_at', 'photo_path', 'logo_path', 'full_name', 'company_name', 'title', 'requester_name', 'status', 'is_demo'];
+const HIDDEN = ['id', 'user_id', 'created_at', 'updated_at', 'photo_path', 'logo_path', 'full_name', 'company_name', 'title', 'requester_name', 'status', 'is_demo'];
+
+const digits = v => String(v ?? '').replace(/\D/g, '');
+const SITE = 'https://agrojobers.vercel.app';
 
 export default function Admin() {
   const db = useMemo(() => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY), []);
@@ -56,6 +59,16 @@ export default function Admin() {
   );
 
   const isRequest = table === 'contact_requests';
+  // Lien WhatsApp pour prévenir la personne concernée (profil validé, offre publiée, demande traitée).
+  const notifyLink = r => {
+    const n = digits(r.whatsapp || r.phone || r.employer_phone || r.requester_phone);
+    if (!n) return null;
+    const name = r.full_name || r.company_name || r.requester_name || r.employer_name || '';
+    const text = table === 'job_offers' ? `Bonjour ${name}, votre offre « ${r.title} » est maintenant publiée sur Agrojobers (${SITE}).`
+      : isRequest ? `Bonjour ${name}, c’est l’équipe Agrojobers au sujet de votre demande de contact.`
+      : `Bonjour ${name}, votre profil est validé sur Agrojobers et visible par les employeurs (${SITE}). Vous pourrez vous connecter avec votre numéro de téléphone et le mot de passe choisi à l’inscription pour ajouter vos réalisations, photos et diplômes.`;
+    return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
+  };
   return (
     <div className="adm">
       <aside className="adm-side">
@@ -83,6 +96,7 @@ export default function Admin() {
               {isRequest
                 ? <><button className="adm-btn" onClick={() => setStatus(r.id, 'in_progress')}>En cours</button><button className="adm-btn" onClick={() => setStatus(r.id, 'done')}>Terminé</button></>
                 : <><button className="adm-btn" onClick={() => setStatus(r.id, 'approved')}>Valider</button><button className="adm-btn alt" onClick={() => setStatus(r.id, 'rejected')}>Refuser</button></>}
+              {(r.status === 'approved' || isRequest) && notifyLink(r) && <a className="adm-btn wa" href={notifyLink(r)} target="_blank" rel="noopener">Prévenir par WhatsApp</a>}
               <button className="adm-btn alt" onClick={() => remove(r.id)}>Supprimer</button>
             </div>
           </div>

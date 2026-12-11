@@ -3,12 +3,14 @@ import { ProCard, ProviderCard, OfferCard, Empty } from '../../components/Cards.
 
 export const revalidate = 60;
 
-const Block = ({ id, eyebrow, title, href, children, empty }) => (
-  <section className="wrap" id={id}>
-    <div className="heading"><p className="eyebrow">{eyebrow}</p><h2>{title}</h2></div>
-    <div className="cards">{children}</div>
-    {empty && <Empty />}
-    <p className="more"><a className="btn outline" href={href}>Voir tout →</a></p>
+const Block = ({ id, tone, eyebrow, title, text, href, children, empty }) => (
+  <section className={`sec ${tone}`} id={id}>
+    <div className="wrap">
+      <div className="heading"><p className="eyebrow">{eyebrow}</p><h2>{title}</h2>{text && <p className="lead">{text}</p>}</div>
+      <div className="cards">{children}</div>
+      {empty && <Empty />}
+      <p className="more"><a className="btn outline" href={href}>Voir tout →</a></p>
+    </div>
   </section>
 );
 
@@ -26,11 +28,14 @@ export default async function Home() {
         <div className="illustration"><img src="/images/accueil-hero.webp" alt="Professionnelle agricole camerounaise" /></div>
       </section>
 
-      <section className="wrap">
+      <section className="sec">
+        <div className="wrap">
+        <div className="heading"><p className="eyebrow">PAR OÙ COMMENCER</p><h2>Que souhaitez-vous faire ?</h2></div>
         <div className="choice-grid">
           <a className="choice" href="/professionnels"><div className="ch-img"><img src="/images/choix-professionnel.webp" alt="" loading="lazy" /></div><h3>Recruter un professionnel</h3><p>Des profils contrôlés par notre équipe, par métier et par région.</p></a>
           <a className="choice" href="/prestataires"><div className="ch-img"><img src="/images/choix-prestataire.webp" alt="" loading="lazy" /></div><h3>Recruter un prestataire</h3><p>Des entreprises pour vos travaux, votre logistique ou vos conseils.</p></a>
           <a className="choice" href="/rejoindre"><div className="ch-img"><img src="/images/choix-offre.webp" alt="" loading="lazy" /></div><h3>Publier une offre</h3><p>Décrivez votre besoin : nous le validons puis le publions.</p></a>
+        </div>
         </div>
       </section>
 
@@ -49,9 +54,9 @@ export default async function Home() {
         </div>
       </section>
 
-      <Block id="professionnels" eyebrow="PROFESSIONNELS" title="Des professionnels prêts à vous accompagner." href="/professionnels" empty={!pros.length}>{pros.map(p => <ProCard key={p.id} p={p} />)}</Block>
-      <Block id="prestataires" eyebrow="ENTREPRISES PRESTATAIRES" title="Des entreprises pour vos besoins agricoles." href="/prestataires" empty={!provs.length}>{provs.map(p => <ProviderCard key={p.id} p={p} />)}</Block>
-      <Block id="offres" eyebrow="OFFRES D’EMPLOI" title="Les dernières offres validées." href="/offres" empty={!offers.length}>{offers.map(o => <OfferCard key={o.id} o={o} />)}</Block>
+      <Block id="professionnels" tone="alt" eyebrow="1 · PROFESSIONNELS" title="Des professionnels prêts à vous accompagner." text="Ouvriers, techniciens et ingénieurs contrôlés par notre équipe." href="/professionnels" empty={!pros.length}>{pros.map(p => <ProCard key={p.id} p={p} />)}</Block>
+      <Block id="prestataires" tone="" eyebrow="2 · ENTREPRISES PRESTATAIRES" title="Des entreprises pour vos besoins agricoles." text="Conseil, mécanisation, santé animale, transport : des entreprises à votre service." href="/prestataires" empty={!provs.length}>{provs.map(p => <ProviderCard key={p.id} p={p} />)}</Block>
+      <Block id="offres" tone="alt" eyebrow="3 · OFFRES D’EMPLOI" title="Les dernières offres validées." text="Des postes à pourvoir dans toutes les régions du Cameroun." href="/offres" empty={!offers.length}>{offers.map(o => <OfferCard key={o.id} o={o} />)}</Block>
     </>
   );
 }

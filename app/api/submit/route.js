@@ -13,7 +13,7 @@ const phone = v => {
 const fail = (message, status = 400) => Response.json({ ok: false, message }, { status });
 
 async function turnstileOk(token, ip) {
-  if (!process.env.TURNSTILE_SECRET_KEY) return true; // désactivé tant que non configuré
+  if (!process.env.TURNSTILE_SECRET_KEY) return true;
   if (!token) return false;
   const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
     method: 'POST',
@@ -22,44 +22,41 @@ async function turnstileOk(token, ip) {
   return (await res.json()).success === true;
 }
 
-export async function POST(request) {
+async function handle(request) {
   let form;
   try { form = await request.formData(); } catch { return fail('Requête invalide.'); }
-  if (form.get('website')) return Response.json({ ok: true }); // piège à robots : on fait semblant
+  if (form.get('website')) return Response.json({ ok: true });
 
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '';
   if (!(await turnstileOk(form.get('cf-turnstile-response'), ip))) return fail('Vérification anti-robot échouée. Réessayez.');
 
-  const kind = form.get('kind');
-  const db = serverDb();
   const f = k => form.get(k);
+  const kind = f('kind');
   const tel = phone(f('phone'));
   if (!tel) return fail('Numéro invalide. Format attendu : +237 6XX XXX XXX.');
   const wa = f('whatsapp') ? phone(f('whatsapp')) : null;
   if (f('whatsapp') && !wa) return fail('Numéro WhatsApp invalide.');
 
-  // Photo ou logo : WebP/JPEG, 1 Mo maximum, envoyé par le serveur.
-  let mediaPath = null;
-  const file = form.get('photo');
-  if (file && typeof file === 'object' && file.size > 0) {
-    if (!['image/webp', 'image/jpeg'].includes(file.type) || file.size > 1048576) return fail('Image refusée (WebP ou JPEG, 1 Mo maximum).');
-    mediaPath = `${kind}/${crypto.randomUUID()}.${file.type === 'image/webp' ? 'webp' : 'jpg'}`;
-    const { error } = await db.storage.from('media').upload(mediaPath, file, { contentType: file.type });
-    if (error) return fail('Envoi de l’image impossible. Réessayez.', 500);
-  }
+  const member = kind === 'professional' || kind === 'provider';
+  const password = String(f('password') ?? '');
+  if (member && (password.length < 8 || password.length > 72)) return fail('Le mot de passe doit contenir au moins 8 caractères.');
 
-  let table, row;
+  const file = f('photo');
+  const hasFile = file && typeof file === 'object' && file.size > 0;
+  if (hasFile && (!['image/webp', 'image/jpeg'].includes(file.type) || file.size > 1048576)) return fail('Image refusée (WebP ou JPEG, 1 Mo maximum).');
+
+  let table, row, mediaColumn = null;
   if (kind === 'professional') {
     if (!txt(f('full_name'), 120) || !txt(f('job_title'), 120) || !txt(f('city'), 80) || !txt(f('region'), 80)) return fail('Veuillez remplir tous les champs obligatoires.');
-    table = 'professionals';
+    table = 'professionals'; mediaColumn = 'photo_path';
     row = { full_name: txt(f('full_name'), 120), job_title: txt(f('job_title'), 120), level: level(f('level')), skills: list(f('skills')),
       city: txt(f('city'), 80), region: txt(f('region'), 80), experience_years: Math.min(60, Math.max(0, parseInt(f('experience_years')) || 0)),
-      bio: txt(f('bio'), 1500), phone: tel, whatsapp: wa, photo_path: mediaPath };
+      bio: txt(f('bio'), 1500), phone: tel, whatsapp: wa };
   } else if (kind === 'provider') {
     if (!txt(f('company_name'), 160) || !txt(f('contact_name'), 120) || !txt(f('city'), 80) || !txt(f('region'), 80)) return fail('Veuillez remplir tous les champs obligatoires.');
-    table = 'providers';
+    table = 'providers'; mediaColumn = 'logo_path';
     row = { company_name: txt(f('company_name'), 160), services: list(f('services')), city: txt(f('city'), 80), region: txt(f('region'), 80),
-      description: txt(f('description'), 2000), contact_name: txt(f('contact_name'), 120), phone: tel, whatsapp: wa, logo_path: mediaPath };
+      description: txt(f('description'), 2000), contact_name: txt(f('contact_name'), 120), phone: tel, whatsapp: wa };
   } else if (kind === 'offer') {
     if (!txt(f('title'), 160) || !txt(f('description'), 3000) || !txt(f('region'), 80) || !txt(f('employer_name'), 120)) return fail('Veuillez remplir tous les champs obligatoires.');
     table = 'job_offers';
@@ -71,7 +68,44 @@ export async function POST(request) {
     row = { target_kind: f('target_kind'), target_id: f('target_id'), requester_name: txt(f('requester_name'), 120), requester_phone: tel, message: txt(f('message'), 1000) };
   } else return fail('Type de formulaire inconnu.');
 
+  const db = serverDb();
+  let userId = null, mediaPath = null;
+  const undo = async () => {
+    if (userId) await db.auth.admin.deleteUser(userId);
+    if (mediaPath) await db.storage.from('media').remove([mediaPath]);
+  };
+
+  if (member) {
+    // Compte de connexion : l'identifiant est le numéro de téléphone (aucun e-mail envoyé).
+    const { data, error } = await db.auth.admin.createUser({
+      email: `${tel.replace(/\D/g, '')}@membres.agrojobers.app`, password, email_confirm: true,
+    });
+    if (error) {
+      const taken = /already|registered|exists/i.test(error.message);
+      return fail(taken ? 'Ce numéro est déjà inscrit. Utilisez un autre numéro.' : 'Création du compte impossible. Réessayez.', taken ? 409 : 500);
+    }
+    userId = data.user.id;
+    row.user_id = userId;
+  }
+
+  if (hasFile && mediaColumn) {
+    mediaPath = `${kind}/${crypto.randomUUID()}.${file.type === 'image/webp' ? 'webp' : 'jpg'}`;
+    const { error } = await db.storage.from('media').upload(mediaPath, file, { contentType: file.type });
+    if (error) { mediaPath = null; await undo(); return fail('Envoi de l’image impossible. Réessayez.', 500); }
+    row[mediaColumn] = mediaPath;
+  }
+
   const { error } = await db.from(table).insert(row);
-  if (error) return fail('Enregistrement impossible. Réessayez dans un instant.', 500);
-  return Response.json({ ok: true });
+  if (error) { await undo(); return fail('Enregistrement impossible. Réessayez dans un instant.', 500); }
+  return Response.json({ ok: true, login: member ? tel : null });
+}
+
+export async function POST(request) {
+  try {
+    return await handle(request);
+  } catch (e) {
+    console.error('submit failed', e);
+    const config = /key|jwt|supabase|url|fetch/i.test(String(e?.message));
+    return fail(config ? 'Configuration du serveur incomplète (clé Supabase manquante ou invalide). Prévenez l’administrateur.' : 'Erreur du serveur. Réessayez dans un instant.', 500);
+  }
 }

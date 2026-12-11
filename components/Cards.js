@@ -1,15 +1,22 @@
-import { REGIONS, domainFor, initials, wa } from '../lib/catalogue.js';
+import { LEVELS, REGIONS, domainFor, initials, wa } from '../lib/catalogue.js';
+import Detail from './Detail.js';
+
+const years = n => (n > 0 ? `${n} an${n > 1 ? 's' : ''} d’expérience` : null);
+const place = x => [x.city, x.region].filter(Boolean).join(', ');
+const domainImage = d => (d ? `/images/metier-${d.slug}.webp` : null);
 
 const Cover = ({ name, src, domain }) => (
   <div className="pc-img">
     {src ? <img src={src} alt={name} loading="lazy" />
-      : domain ? <><img src={`/images/metier-${domain.slug}.webp`} alt="" loading="lazy" /><span className="tag">{domain.label}</span></>
+      : domain ? <><img src={domainImage(domain)} alt="" loading="lazy" /><span className="tag">{domain.label}</span></>
       : <span className="ini">{initials(name)}</span>}
   </div>
 );
 
 export const PageHead = ({ eyebrow, title, text, image }) => (
-  <section className={`page-hero small ${image ? 'banner' : ''}`} style={image ? { '--img': `url(${image})` } : undefined}><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{text && <p>{text}</p>}</div></section>
+  <section className={`page-hero small ${image ? 'banner' : ''}`} style={image ? { '--img': `url(${image})` } : undefined}>
+    <div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{text && <p>{text}</p>}</div>
+  </section>
 );
 
 export const Filter = ({ action, sp = {}, placeholder }) => (
@@ -27,39 +34,59 @@ export const Empty = ({ filtered }) => (
   <p className="muted">{filtered ? 'Aucun résultat pour cette recherche.' : 'Bientôt disponible.'}</p>
 );
 
-export const ProCard = ({ p }) => (
-  <article className="profile-card">
-    <Cover name={p.full_name} src={p.photo} domain={domainFor(p.job_title, p.skills)} />
-    <div>
-      <h3>{p.full_name}</h3>
-      <p>{p.job_title} · {p.city}</p>
-      {(p.skills ?? []).slice(0, 3).map(s => <small key={s}>{s}</small>)}
-      <a href={wa(`Bonjour Agrojobers, je souhaite contacter le professionnel « ${p.full_name} » (réf. ${p.id.slice(0, 8)}).`)}>Contacter via Agrojobers →</a>
-    </div>
-  </article>
-);
+export const ProCard = ({ p }) => {
+  const domain = domainFor(p.job_title, p.skills);
+  const skills = p.skills ?? [];
+  return (
+    <article className="profile-card">
+      <Cover name={p.full_name} src={p.photo} domain={domain} />
+      <div>
+        <h3>{p.full_name}</h3>
+        <p className="role">{p.job_title}</p>
+        <p className="meta">{[LEVELS[p.level], years(p.experience_years), p.city].filter(Boolean).join(' · ')}</p>
+        {p.bio && <p className="excerpt">{p.bio}</p>}
+        <div className="chips">{skills.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
+        <Detail title={p.full_name} subtitle={p.job_title} image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
+          facts={[['Niveau', LEVELS[p.level]], ['Expérience', years(p.experience_years)], ['Localisation', place(p)]].filter(([, v]) => v)}
+          chips={skills} text={p.bio}
+          cta={wa(`Bonjour Agrojobers, je souhaite contacter le professionnel « ${p.full_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" />
+      </div>
+    </article>
+  );
+};
 
-export const ProviderCard = ({ p }) => (
-  <article className="profile-card">
-    <Cover name={p.company_name} src={p.photo} domain={domainFor(p.company_name, p.services, p.description)} />
-    <div>
-      <h3>{p.company_name}</h3>
-      <p>{p.city} · {p.description}</p>
-      {(p.services ?? []).slice(0, 3).map(s => <small key={s}>{s}</small>)}
-      <a href={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)}>Contacter via Agrojobers →</a>
-    </div>
-  </article>
-);
+export const ProviderCard = ({ p }) => {
+  const domain = domainFor(p.company_name, p.services, p.description);
+  const services = p.services ?? [];
+  return (
+    <article className="profile-card">
+      <Cover name={p.company_name} src={p.photo} domain={domain} />
+      <div>
+        <h3>{p.company_name}</h3>
+        <p className="meta">{place(p)}</p>
+        {p.description && <p className="excerpt">{p.description}</p>}
+        <div className="chips">{services.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
+        <Detail title={p.company_name} subtitle="Entreprise prestataire" image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
+          facts={[['Localisation', place(p)]].filter(([, v]) => v)} chips={services} text={p.description}
+          cta={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" />
+      </div>
+    </article>
+  );
+};
 
-export const OfferCard = ({ o }) => (
-  <article className="profile-card offer">
-    <Cover name={o.title} domain={domainFor(o.title, o.description)} />
-    <div>
-      <h3>{o.title}</h3>
-      <p>{o.city || o.region}</p>
-      <p>{o.description}</p>
-      <small>{o.wanted_level}</small>
-      <a href={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)}>Postuler via Agrojobers →</a>
-    </div>
-  </article>
-);
+export const OfferCard = ({ o }) => {
+  const domain = domainFor(o.title, o.description);
+  return (
+    <article className="profile-card offer">
+      <Cover name={o.title} domain={domain} />
+      <div>
+        <h3>{o.title}</h3>
+        <p className="meta">{[LEVELS[o.wanted_level], o.city || o.region].filter(Boolean).join(' · ')}</p>
+        <p className="excerpt">{o.description}</p>
+        <Detail title={o.title} subtitle="Offre d’emploi" image={domainImage(domain)} tag={domain?.label}
+          facts={[['Niveau recherché', LEVELS[o.wanted_level]], ['Localisation', place(o)]].filter(([, v]) => v)} text={o.description}
+          cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel="Postuler via Agrojobers" />
+      </div>
+    </article>
+  );
+};

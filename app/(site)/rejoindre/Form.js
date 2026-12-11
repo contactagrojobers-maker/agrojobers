@@ -3,7 +3,10 @@ import { useState } from 'react';
 import Script from 'next/script';
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const REGIONS = ['Adamaoua', 'Centre', 'Est', 'Extrême-Nord', 'Littoral', 'Nord', 'Nord-Ouest', 'Ouest', 'Sud', 'Sud-Ouest'];
 const Field = ({ label, name, ...p }) => <label>{label}<input name={name} {...p} /></label>;
+const Region = () => <label>Région<select name="region" required>{REGIONS.map(r => <option key={r}>{r}</option>)}</select></label>;
+const Level = ({ name }) => <label>Niveau<select name={name}><option value="ouvrier">Ouvrier</option><option value="technicien">Technicien</option><option value="ingenieur">Ingénieur</option><option value="autre">Autre</option></select></label>;
 
 // Réduit la photo à 800 px max, en WebP : environ 100 Ko au lieu de plusieurs Mo.
 async function compress(file) {
@@ -18,30 +21,59 @@ async function compress(file) {
 
 export default function Form() {
   const [kind, setKind] = useState('professional');
-  const [state, setState] = useState({ busy: false, msg: '', err: false });
+  const [state, setState] = useState({ busy: false, msg: '' });
+  const [done, setDone] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const member = kind !== 'offer';
 
   async function submit(e) {
     e.preventDefault();
     const form = e.currentTarget;
-    setState({ busy: true, msg: '', err: false });
+    setState({ busy: true, msg: '' });
     try {
       const data = new FormData(form);
       data.set('kind', kind);
       const photo = await compress(data.get('photo'));
       photo ? data.set('photo', photo, 'photo.webp') : data.delete('photo');
+      const password = String(data.get('password') ?? '');
       const res = await fetch('/api/submit', { method: 'POST', body: data });
-      const json = await res.json();
+      const raw = await res.text();
+      let json = null;
+      try { json = JSON.parse(raw); } catch { /* réponse non JSON : erreur serveur */ }
+      if (!json) throw new Error('Le serveur n’a pas répondu correctement (erreur ' + res.status + '). Réessayez ou prévenez l’administrateur.');
       if (!json.ok) throw new Error(json.message);
-      form.reset();
-      setState({ busy: false, msg: 'Merci ! Votre dossier est transmis. Il sera publié après validation par l’équipe Agrojobers.', err: false });
+      setDone({ kind, login: json.login, password });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
-      setState({ busy: false, msg: error.message || 'Une erreur est survenue.', err: true });
+      setState({ busy: false, msg: error.message || 'Une erreur est survenue.' });
+      return;
     }
+    setState({ busy: false, msg: '' });
   }
 
-  const regions = ['Adamaoua', 'Centre', 'Est', 'Extrême-Nord', 'Littoral', 'Nord', 'Nord-Ouest', 'Ouest', 'Sud', 'Sud-Ouest'];
-  const Region = () => <label>Région<select name="region" required>{regions.map(r => <option key={r}>{r}</option>)}</select></label>;
-  const Level = ({ name }) => <label>Niveau<select name={name}><option value="ouvrier">Ouvrier</option><option value="technicien">Technicien</option><option value="ingenieur">Ingénieur</option><option value="autre">Autre</option></select></label>;
+  if (done) {
+    const text = `Agrojobers\nIdentifiant : ${done.login}\nMot de passe : ${done.password}`;
+    return (
+      <div className="done">
+        <div className="done-ico">✓</div>
+        <h2>{done.login ? 'Inscription enregistrée !' : 'Offre transmise !'}</h2>
+        {done.login ? (
+          <>
+            <p>Votre dossier est en attente de validation par l’équipe Agrojobers. Une fois validé, il sera visible sur le site.</p>
+            <div className="creds">
+              <b>Sauvegardez précieusement vos informations de connexion</b>
+              <p>Identifiant : <code>{done.login}</code></p>
+              <p>Mot de passe : <code>{done.password}</code></p>
+              <button className="btn" type="button" onClick={() => { navigator.clipboard?.writeText(text); setCopied(true); }}>{copied ? 'Copié ✓' : 'Copier mes informations'}</button>
+              <small>Faites aussi une capture d’écran ou notez-les dans un endroit sûr. Elles ne seront pas affichées de nouveau.</small>
+            </div>
+            <p>Quand votre profil sera validé, vous recevrez un message WhatsApp. Vous utiliserez alors ces informations pour vous connecter et ajouter vos réalisations, photos et diplômes.</p>
+          </>
+        ) : <p>Votre offre sera publiée après vérification par l’équipe Agrojobers.</p>}
+        <p><a className="btn outline" href="/">Retour à l’accueil</a></p>
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={submit} className="form-card">
@@ -62,7 +94,7 @@ export default function Form() {
         <Field label="Compétences (séparées par des virgules)" name="skills" placeholder="cacao, maraîchage" />
         <Field label="Années d’expérience" name="experience_years" type="number" min="0" max="60" />
         <Field label="Ville" name="city" required /><Region />
-        <label>Présentation<textarea name="bio" rows="4" maxLength="1500" /></label>
+        <label>Présentation (quelques lignes sur votre parcours)<textarea name="bio" rows="4" maxLength="1500" /></label>
         <label>Photo (facultative)<input name="photo" type="file" accept="image/*" /></label>
       </>}
       {kind === 'provider' && <>
@@ -70,7 +102,7 @@ export default function Form() {
         <Field label="Personne à contacter" name="contact_name" required />
         <Field label="Services proposés (séparés par des virgules)" name="services" />
         <Field label="Ville" name="city" required /><Region />
-        <label>Description<textarea name="description" rows="4" maxLength="2000" /></label>
+        <label>Description de l’entreprise<textarea name="description" rows="4" maxLength="2000" /></label>
         <label>Logo (facultatif)<input name="photo" type="file" accept="image/*" /></label>
       </>}
       {kind === 'offer' && <>
@@ -81,11 +113,12 @@ export default function Form() {
         <Field label="Nom de l’employeur ou de l’entreprise" name="employer_name" required />
       </>}
 
-      <Field label="Téléphone" name="phone" type="tel" required placeholder="+237 6XX XXX XXX" />
-      {kind !== 'offer' && <Field label="WhatsApp (facultatif)" name="whatsapp" type="tel" placeholder="+237 6XX XXX XXX" />}
+      <Field label={member ? 'Téléphone (ce sera votre identifiant)' : 'Téléphone'} name="phone" type="tel" required placeholder="+237 6XX XXX XXX" />
+      {member && <Field label="WhatsApp (facultatif)" name="whatsapp" type="tel" placeholder="+237 6XX XXX XXX" />}
+      {member && <Field label="Choisissez un mot de passe (8 caractères minimum)" name="password" type="text" minLength="8" required autoComplete="off" placeholder="Notez-le : il vous servira à vous connecter" />}
       {SITE_KEY && <div className="cf-turnstile" data-sitekey={SITE_KEY} />}
       <button className="btn" disabled={state.busy}>{state.busy ? 'Envoi en cours…' : 'Envoyer mon dossier'}</button>
-      {state.msg && <div className={`msg ${state.err ? 'err' : ''}`}>{state.msg}</div>}
+      {state.msg && <div className="msg err">{state.msg}</div>}
     </form>
   );
 }
