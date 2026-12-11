@@ -140,3 +140,8 @@ input,select,textarea{width:100%;border:1px solid #cedacd;background:#fff;border
 .stat-scroll{overflow-x:auto}
 .stat-table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
 .stat-table th,.stat-table td{padding:7px 10px;border-bottom:1px solid #eef0ea;text-align:left;white-space:nowrap}
+
+/* ===== Lot 12 : image d'accueil entière, logos par défaut ===== */
+.page-hero:not(.small) .illustration{height:auto;aspect-ratio:3/2;border-radius:18px}
+.page-hero:not(.small) .illustration:after{left:14px;top:14px;bottom:auto}
+@media(max-width:800px){.page-hero:not(.small) .illustration{height:auto}}

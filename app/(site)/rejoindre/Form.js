@@ -109,7 +109,7 @@ export default function Form() {
         <Field label="Intitulé du poste" name="title" required />
         <Level name="wanted_level" />
         <label>Type de contrat<select name="contract_type"><option value="">Non précisé</option><option>CDI</option><option>CDD</option><option>Saisonnier</option><option>Stage</option><option>Prestation</option></select></label>
-        <Field label="Salaire ou fourchette (facultatif)" name="salary" maxLength="80" placeholder="Ex. 80 000 à 120 000 F / mois" />
+        <Field label="Salaire en FCFA (facultatif)" name="salary" maxLength="80" placeholder="Ex. 60000 ou 60000 - 80000" />
         <Field label="Date limite de candidature (facultatif)" name="deadline" type="date" />
         <label>Description<textarea name="description" rows="5" maxLength="3000" required /></label>
         <Field label="Ville" name="city" /><Region />

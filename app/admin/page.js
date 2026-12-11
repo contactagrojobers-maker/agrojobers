@@ -12,7 +12,9 @@ const digits = v => String(v ?? '').replace(/\D/g, '');
 const SITE = 'https://agrojobers.vercel.app';
 
 export default function Admin() {
-  const db = useMemo(() => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY), []);
+  // La session admin vit dans sessionStorage : elle disparaît à la fermeture de l'onglet ou du navigateur.
+  const db = useMemo(() => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    { auth: { storage: typeof window === 'undefined' ? undefined : window.sessionStorage, storageKey: 'agrojobers-admin' } }), []);
   const [session, setSession] = useState(null);
   const [table, setTable] = useState('stats');
   const [rows, setRows] = useState([]);
@@ -23,7 +25,16 @@ export default function Admin() {
   const [days, setDays] = useState(30);
   const [names, setNames] = useState({});
 
-  useEffect(() => { db.auth.getSession().then(({ data }) => setSession(data.session)); }, [db]);
+  // Une session n'ouvre l'espace admin que si le compte figure dans la table des administrateurs.
+  const accept = useCallback(async s => {
+    if (!s) return setSession(null);
+    const { data: ok } = await db.rpc('is_admin');
+    if (ok === true) { setMsg(''); return setSession(s); }
+    await db.auth.signOut();
+    setSession(null);
+    setMsg('Ce compte n’est pas administrateur.');
+  }, [db]);
+  useEffect(() => { db.auth.getSession().then(({ data }) => accept(data.session)); }, [db, accept]);
 
   const load = useCallback(async () => {
     setMsg('');
@@ -66,7 +77,7 @@ export default function Admin() {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const { data, error } = await db.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') });
-    error ? setMsg('E-mail ou mot de passe incorrect.') : (setMsg(''), setSession(data.session));
+    if (error) setMsg('E-mail ou mot de passe incorrect.'); else await accept(data.session);
   }
   const toggleTrusted = async r => { const { error } = await db.from('employers').update({ trusted: !r.trusted }).eq('id', r.id); error ? setMsg(error.message) : load(); };
   const setStatus = async (id, status) => { const { error } = await db.from(table).update({ status }).eq('id', id); error ? setMsg(error.message) : load(); };

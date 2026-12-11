@@ -169,7 +169,7 @@ export default function Espace() {
             <F label="Intitulé du poste" name="title" required />
             <label>Niveau<select name="wanted_level"><option value="ouvrier">Ouvrier</option><option value="technicien">Technicien</option><option value="ingenieur">Ingénieur</option><option value="autre">Autre</option></select></label>
             <label>Type de contrat<select name="contract_type"><option value="">Non précisé</option><option>CDI</option><option>CDD</option><option>Saisonnier</option><option>Stage</option><option>Prestation</option></select></label>
-            <F label="Salaire ou fourchette (facultatif)" name="salary" maxLength="80" />
+            <F label="Salaire en FCFA (facultatif)" name="salary" maxLength="80" placeholder="Ex. 60000 ou 60000 - 80000" />
             <F label="Date limite (facultatif)" name="deadline" type="date" />
             <F label="Ville" name="city" /><Region value={p.region} />
             <label>Description<textarea name="description" rows="5" maxLength="3000" required /></label>

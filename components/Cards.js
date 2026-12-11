@@ -1,17 +1,20 @@
 import { LEVELS, REGIONS, domainFor, initials, wa } from '../lib/catalogue.js';
 import Detail from './Detail.js';
 import Stars from './Stars.js';
+import { money } from '../lib/format.js';
 
 const years = n => (n > 0 ? `${n} an${n > 1 ? 's' : ''} d’expérience` : null);
 const place = x => [x.city, x.region].filter(Boolean).join(', ');
 const since = d => (d ? new Date(d).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null);
 const day = d => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : null);
 const domainImage = d => (d ? `/images/metier-${d.slug}.webp` : null);
+const DEFAULT_IMG = '/images/choix-offre.webp';
 
-const Cover = ({ name, src, domain }) => (
+const Cover = ({ name, src, domain, fallback = false }) => (
   <div className="pc-img">
     {src ? <img src={src} alt={name} loading="lazy" />
       : domain ? <><img src={domainImage(domain)} alt="" loading="lazy" /><span className="tag">{domain.label}</span></>
+      : fallback ? <img src={DEFAULT_IMG} alt="" loading="lazy" />
       : <span className="ini">{initials(name)}</span>}
   </div>
 );
@@ -73,14 +76,14 @@ export const ProviderCard = ({ p }) => {
   const services = p.services ?? [];
   return (
     <article className="profile-card">
-      <Cover name={p.company_name} src={p.photo} domain={domain} />
+      <Cover name={p.company_name} src={p.photo} domain={domain} fallback />
       <div>
         <h3>{p.company_name}</h3>
         <Stars rating={p.rating} />
         <p className="meta">{place(p)}</p>
         {p.description && <p className="excerpt">{p.description}</p>}
         <div className="chips">{services.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
-        <Detail title={p.company_name} subtitle="Entreprise prestataire" image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
+        <Detail title={p.company_name} subtitle="Entreprise prestataire" image={p.photo || domainImage(domain) || DEFAULT_IMG} tag={p.photo ? null : domain?.label}
           facts={[['Localisation', place(p)], ['Membre depuis', since(p.created_at)]].filter(([, v]) => v)} chips={services} text={p.description}
           cta={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'provider', id: p.id }} review={{ kind: 'provider', id: p.id }} />
       </div>
@@ -92,14 +95,14 @@ export const OfferCard = ({ o }) => {
   const domain = domainFor(o.title, o.description);
   return (
     <article className="profile-card offer">
-      <Cover name={o.title} domain={domain} />
+      <Cover name={o.title} domain={domain} fallback />
       <div>
         <h3>{o.title}</h3>
         <p className="meta">{[o.employer_name, LEVELS[o.wanted_level], o.city || o.region].filter(Boolean).join(' · ')}</p>
         <p className="excerpt">{o.description}</p>
-        <div className="chips">{[o.contract_type, o.salary].filter(Boolean).map(s => <small key={s}>{s}</small>)}</div>
-        <Detail title={o.title} subtitle="Offre d’emploi" image={domainImage(domain)} tag={domain?.label}
-          facts={[['Employeur', o.employer_name], ['Contrat', o.contract_type], ['Niveau recherché', LEVELS[o.wanted_level]], ['Salaire', o.salary], ['Localisation', place(o)], ['Date limite', day(o.deadline)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
+        <div className="chips">{[o.contract_type, money(o.salary)].filter(Boolean).map(s => <small key={s}>{s}</small>)}</div>
+        <Detail title={o.title} subtitle="Offre d’emploi" image={domainImage(domain) || DEFAULT_IMG} tag={domain?.label}
+          facts={[['Employeur', o.employer_name], ['Contrat', o.contract_type], ['Niveau recherché', LEVELS[o.wanted_level]], ['Salaire', money(o.salary)], ['Localisation', place(o)], ['Date limite', day(o.deadline)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
           cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel="Postuler via Agrojobers" review={o.employer_id ? { kind: 'employer', id: o.employer_id, label: o.employer_name } : null} />
       </div>
     </article>
