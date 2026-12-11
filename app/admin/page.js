@@ -3,10 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 
 const TABLES = {
-  employers: 'Employeurs', professionals: 'Professionnels', providers: 'Prestataires', job_offers: 'Offres d’emploi', reviews: 'Avis', contact_requests: 'Demandes de contact' };
+  employers: 'Employeurs', professionals: 'Professionnels', providers: 'Prestataires', job_offers: 'Offres d’emploi', member_documents: 'Diplômes et réalisations', reviews: 'Avis', contact_requests: 'Demandes de contact' };
 const WAITING = {
-  employers: 'pending', professionals: 'pending', providers: 'pending', job_offers: 'pending', reviews: 'pending', contact_requests: 'new' };
-const HIDDEN = ['id', 'user_id', 'name', 'created_at', 'updated_at', 'photo_path', 'logo_path', 'full_name', 'company_name', 'title', 'requester_name', 'status', 'is_demo', 'target_id', 'closed_at'];
+  employers: 'pending', professionals: 'pending', providers: 'pending', job_offers: 'pending', member_documents: 'pending', reviews: 'pending', contact_requests: 'new' };
+const HIDDEN = ['id', 'user_id', 'name', 'created_at', 'updated_at', 'photo_path', 'logo_path', 'full_name', 'company_name', 'title', 'requester_name', 'status', 'is_demo', 'target_id', 'closed_at', 'owner_id', 'file_path'];
 
 const digits = v => String(v ?? '').replace(/\D/g, '');
 const SITE = 'https://agrojobers.vercel.app';
@@ -55,15 +55,15 @@ export default function Admin() {
     if (error) return setMsg('Accès refusé ou erreur : ' + error.message);
     const sorted = (data ?? []).sort((a, b) => Number(b.status === WAITING[table]) - Number(a.status === WAITING[table]));
     setRows(sorted);
-    const paths = sorted.map(r => r.photo_path || r.logo_path).filter(Boolean);
+    const paths = sorted.map(r => r.photo_path || r.logo_path || r.file_path).filter(Boolean);
     if (paths.length) {
       const { data: urls } = await db.storage.from('media').createSignedUrls(paths, 600);
       setThumbs(Object.fromEntries((urls ?? []).map(u => [u.path, u.signedUrl])));
     } else setThumbs({});
-    if (table === 'reviews' && sorted.length) {
+    if ((table === 'reviews' || table === 'member_documents') && sorted.length) {
       const map = {};
       for (const [kind, t, col] of [['professional', 'professionals', 'full_name'], ['provider', 'providers', 'company_name'], ['employer', 'employers', 'name']]) {
-        const ids = sorted.filter(r => r.target_kind === kind).map(r => r.target_id);
+        const ids = sorted.filter(r => (r.target_kind || r.owner_kind) === kind).map(r => r.target_id || r.owner_id);
         if (!ids.length) continue;
         const { data: found } = await db.from(t).select(`id, ${col}`).in('id', ids);
         for (const x of found ?? []) map[x.id] = x[col];
@@ -79,6 +79,14 @@ export default function Admin() {
     const { data, error } = await db.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') });
     if (error) setMsg('E-mail ou mot de passe incorrect.'); else await accept(data.session);
   }
+  const [reset, setReset] = useState(null);
+  const resetPassword = async r => {
+    if (!confirm('Générer un nouveau mot de passe pour ce membre ? L’ancien ne fonctionnera plus.')) return;
+    const res = await fetch('/api/admin/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ table, id: r.id }) });
+    let json = null; try { json = await res.json(); } catch { /* réponse non JSON */ }
+    if (!json?.ok) return setMsg(json?.message || 'Réinitialisation impossible.');
+    setMsg(''); setReset(json);
+  };
   const toggleTrusted = async r => { const { error } = await db.from('employers').update({ trusted: !r.trusted }).eq('id', r.id); error ? setMsg(error.message) : load(); };
   const setStatus = async (id, status) => { const { error } = await db.from(table).update({ status }).eq('id', id); error ? setMsg(error.message) : load(); };
   const remove = async id => { if (!confirm('Supprimer définitivement ?')) return; const { error } = await db.from(table).delete().eq('id', id); error ? setMsg(error.message) : load(); };
@@ -131,11 +139,20 @@ export default function Admin() {
         <p className="kicker">CENTRE DE VALIDATION</p>
         <h1>{table === 'stats' ? 'Statistiques' : TABLES[table]}</h1>
         {msg && <div className="msg err">{msg}</div>}
+        {reset && (
+          <div className="reset-box">
+            <b>Nouveau mot de passe de {reset.name}</b>
+            <p>Identifiant : <code>{reset.login}</code> · Mot de passe : <code>{reset.password}</code></p>
+            <a className="adm-btn wa" target="_blank" rel="noopener" href={`https://wa.me/${digits(reset.whatsapp)}?text=${encodeURIComponent(`Bonjour ${reset.name}, voici vos nouveaux accès Agrojobers. Identifiant : ${reset.login}. Mot de passe : ${reset.password}. Connectez-vous sur ${SITE}/connexion puis changez ce mot de passe dans « Mon espace ».`)}`}>Envoyer par WhatsApp</a>
+            <button className="adm-btn alt" onClick={() => setReset(null)}>Fermer</button>
+            <small>Ce mot de passe n’est affiché qu’une fois.</small>
+          </div>
+        )}
         {table === 'stats' && <Stats stats={stats} counts={counts} days={days} setDays={setDays} go={setTable} />}
         {table !== 'stats' && !rows.length && !msg && <p className="muted">Rien à afficher pour le moment.</p>}
         {table !== 'stats' && rows.map(r => (
           <div className="adm-row" key={r.id}>
-            <div className="top-line">{thumbs[r.photo_path || r.logo_path] && <img className="adm-thumb" src={thumbs[r.photo_path || r.logo_path]} alt="" />}<b>{table === 'reviews' ? `★ ${r.rating} — ${names[r.target_id] ?? 'profil supprimé'}` : (r.full_name || r.company_name || r.name || r.title || r.requester_name)}</b><em className={r.status}>{r.status}</em>{r.is_demo && <em>exemple</em>}</div>
+            <div className="top-line">{thumbs[r.photo_path || r.logo_path || r.file_path] && <a href={thumbs[r.photo_path || r.logo_path || r.file_path]} target="_blank" rel="noopener" title="Ouvrir en grand"><img className="adm-thumb" src={thumbs[r.photo_path || r.logo_path || r.file_path]} alt="" /></a>}<b>{table === 'member_documents' ? `${r.kind === 'diploma' ? '🎓 Diplôme' : '📷 Réalisation'} — ${r.title} (${names[r.owner_id] ?? 'profil supprimé'})` : table === 'reviews' ? `★ ${r.rating} — ${names[r.target_id] ?? 'profil supprimé'}` : (r.full_name || r.company_name || r.name || r.title || r.requester_name)}</b><em className={r.status}>{r.status}</em>{r.is_demo && <em>exemple</em>}</div>
             {Object.entries(r).filter(([k, v]) => v !== null && v !== '' && !HIDDEN.includes(k)).map(([k, v]) => <small key={k}><b>{k}</b> : {Array.isArray(v) ? v.join(', ') : String(v)}</small>)}
             <div className="act">
               {table === 'employers'
@@ -152,6 +169,7 @@ export default function Admin() {
                     {r.status === 'approved' && <button className="adm-btn alt" onClick={() => setStatus(r.id, 'rejected')}>Dépublier</button>}
                   </>}
               {(r.status === 'approved' || isRequest || table === 'reviews') && notifyLink(r) && <a className="adm-btn wa" href={notifyLink(r)} target="_blank" rel="noopener">Prévenir par WhatsApp</a>}
+              {['employers', 'professionals', 'providers'].includes(table) && r.user_id && <button className="adm-btn alt" onClick={() => resetPassword(r)}>Nouveau mot de passe</button>}
               <button className="adm-btn alt" onClick={() => remove(r.id)}>Supprimer</button>
             </div>
           </div>

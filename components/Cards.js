@@ -59,13 +59,14 @@ export const ProCard = ({ p }) => {
         <h3>{p.full_name}</h3>
         <p className="role">{p.job_title}</p>
         <Stars rating={p.rating} />
+        {p.verified && <span className="badge-ok">✓ Diplôme vérifié</span>}
         <p className="meta">{[LEVELS[p.level], years(p.experience_years), p.city].filter(Boolean).join(' · ')}</p>
         {p.bio && <p className="excerpt">{p.bio}</p>}
         <div className="chips">{skills.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={p.full_name} subtitle={p.job_title} image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
           facts={[['Niveau', LEVELS[p.level]], ['Expérience', years(p.experience_years)], ['Localisation', place(p)], ['Membre depuis', since(p.created_at)]].filter(([, v]) => v)}
           chips={skills} text={p.bio}
-          cta={wa(`Bonjour Agrojobers, je souhaite contacter le professionnel « ${p.full_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'professional', id: p.id }} review={{ kind: 'professional', id: p.id }} />
+          cta={wa(`Bonjour Agrojobers, je souhaite contacter le professionnel « ${p.full_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'professional', id: p.id }} review={{ kind: 'professional', id: p.id }} works={{ kind: 'professional', id: p.id }} verified={p.verified} />
       </div>
     </article>
   );
@@ -80,12 +81,13 @@ export const ProviderCard = ({ p }) => {
       <div>
         <h3>{p.company_name}</h3>
         <Stars rating={p.rating} />
+        {p.verified && <span className="badge-ok">✓ Diplôme vérifié</span>}
         <p className="meta">{place(p)}</p>
         {p.description && <p className="excerpt">{p.description}</p>}
         <div className="chips">{services.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={p.company_name} subtitle="Entreprise prestataire" image={p.photo || domainImage(domain) || DEFAULT_IMG} tag={p.photo ? null : domain?.label}
           facts={[['Localisation', place(p)], ['Membre depuis', since(p.created_at)]].filter(([, v]) => v)} chips={services} text={p.description}
-          cta={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'provider', id: p.id }} review={{ kind: 'provider', id: p.id }} />
+          cta={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'provider', id: p.id }} review={{ kind: 'provider', id: p.id }} works={{ kind: 'provider', id: p.id }} verified={p.verified} />
       </div>
     </article>
   );

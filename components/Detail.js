@@ -5,12 +5,13 @@ import { publicClient } from '../lib/publicClient.js';
 
 // Bouton « En savoir plus » + fenêtre de détails.
 // Avec `contact` : la demande est enregistrée (nom + téléphone) avant d'ouvrir WhatsApp.
-export default function Detail({ title, subtitle, image, tag, facts = [], chips = [], text, cta, ctaLabel, contact, review }) {
+export default function Detail({ title, subtitle, image, tag, facts = [], chips = [], text, cta, ctaLabel, contact, review, works, verified }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState('info');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [reviews, setReviews] = useState(null);
+  const [gallery, setGallery] = useState([]);
   const ref = useRef(null);
   useEffect(() => { if (open && ref.current && !ref.current.open) ref.current.showModal(); }, [open]);
   useEffect(() => {
@@ -19,6 +20,10 @@ export default function Detail({ title, subtitle, image, tag, facts = [], chips 
       .eq('target_kind', review.kind).eq('target_id', review.id).order('created_at', { ascending: false }).limit(20)
       .then(({ data }) => setReviews(data ?? []));
   }, [open, review]);
+  useEffect(() => {
+    if (!open || !works) return;
+    fetch(`/api/works?kind=${works.kind}&id=${works.id}`).then(r => r.json()).then(j => setGallery(j.works ?? [])).catch(() => {});
+  }, [open, works]);
   const onClose = () => { setOpen(false); setStep('info'); setErr(''); };
 
   async function send(e, isReview = false) {
@@ -51,7 +56,14 @@ export default function Detail({ title, subtitle, image, tag, facts = [], chips 
             {subtitle && <p className="sub">{subtitle}</p>}
             {facts.length > 0 && <dl className="facts">{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
             {chips.length > 0 && <div className="chips">{chips.map(c => <small key={c}>{c}</small>)}</div>}
+            {verified && <span className="badge-ok">✓ Diplôme vérifié par l’équipe Agrojobers</span>}
             {text && <p className="long">{text}</p>}
+            {gallery.length > 0 && (
+              <div className="gallery">
+                <b>Réalisations</b>
+                <div>{gallery.map(w => <figure key={w.id}><img src={w.url} alt={w.title} loading="lazy" /><figcaption>{w.title}</figcaption></figure>)}</div>
+              </div>
+            )}
 
             {review && step === 'info' && (
               <div className="reviews">

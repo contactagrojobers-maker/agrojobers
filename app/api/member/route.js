@@ -28,7 +28,15 @@ async function view(db, me) {
       .eq('employer_id', me.row.id).order('created_at', { ascending: false });
     offers = data ?? [];
   }
-  return { ok: true, kind: me.kind, profile, photoUrl, offers };
+  let docs = null;
+  if (me.kind !== 'employer') {
+    const { data } = await db.from('member_documents').select('id, kind, title, status, file_path, created_at')
+      .eq('owner_kind', me.kind).eq('owner_id', me.row.id).order('created_at', { ascending: false });
+    const urls = (data ?? []).length ? (await db.storage.from('media').createSignedUrls(data.map(d => d.file_path), 3600)).data ?? [] : [];
+    const byPath = Object.fromEntries(urls.map(u => [u.path, u.signedUrl]));
+    docs = (data ?? []).map(({ file_path, ...d }) => ({ ...d, url: byPath[file_path] ?? null }));
+  }
+  return { ok: true, kind: me.kind, profile, photoUrl, offers, docs };
 }
 
 async function handleGet(request) {
@@ -63,6 +71,30 @@ async function handlePost(request) {
   const f = k => form.get(k);
   const action = f('action') || 'profile';
 
+  if (me.kind !== 'employer' && action === 'doc_add') {
+    const kind = f('doc_kind') === 'diploma' ? 'diploma' : 'work';
+    const title = txt(f('doc_title'), 120);
+    const file = f('doc_file');
+    if (title.length < 2) return fail('Donnez un titre (par exemple « Licence en agronomie » ou « Plantation de cacao à Mbalmayo »).');
+    if (!file || typeof file !== 'object' || !file.size) return fail('Choisissez une image.');
+    if (!['image/webp', 'image/jpeg'].includes(file.type) || file.size > 1048576) return fail('Image refusée (WebP ou JPEG, 1 Mo maximum).');
+    const { count } = await db.from('member_documents').select('*', { count: 'exact', head: true }).eq('owner_kind', me.kind).eq('owner_id', me.row.id).eq('kind', kind);
+    if ((count ?? 0) >= (kind === 'diploma' ? 5 : 8)) return fail(kind === 'diploma' ? 'Vous avez atteint la limite de 5 diplômes.' : 'Vous avez atteint la limite de 8 réalisations. Supprimez-en une pour en ajouter.');
+    const path = `docs/${me.kind}/${crypto.randomUUID()}.${file.type === 'image/webp' ? 'webp' : 'jpg'}`;
+    const up = await db.storage.from('media').upload(path, file, { contentType: file.type });
+    if (up.error) return fail('Envoi de l’image impossible. Réessayez.', 500, up.error.message);
+    const { error } = await db.from('member_documents').insert({ owner_kind: me.kind, owner_id: me.row.id, kind, title, file_path: path });
+    if (error) { await db.storage.from('media').remove([path]); return fail('Enregistrement impossible. Réessayez.', 500, error.message); }
+    return Response.json(await view(db, me));
+  }
+  if (me.kind !== 'employer' && action === 'doc_delete') {
+    const { data: doc } = await db.from('member_documents').select('id, file_path').eq('id', f('doc_id')).eq('owner_kind', me.kind).eq('owner_id', me.row.id).maybeSingle();
+    if (doc) {
+      await db.from('member_documents').delete().eq('id', doc.id);
+      await db.storage.from('media').remove([doc.file_path]);
+    }
+    return Response.json(await view(db, me));
+  }
   if (me.kind === 'employer' && action === 'offer_create') return offerCreate(db, me, f);
   if (me.kind === 'employer' && ['offer_close', 'offer_extend', 'offer_reopen'].includes(action)) {
     const in60 = new Date(Date.now() + 60 * 864e5).toISOString();

@@ -9,6 +9,7 @@ const STATUS = {
   approved: ['Profil publié', 'Votre profil est visible sur le site. Vos modifications apparaissent en une minute environ.'],
   rejected: ['Profil non retenu', 'Contactez l’équipe Agrojobers sur WhatsApp pour en savoir plus.'],
 };
+const DOC_STATUS = { pending: 'En attente', approved: 'Validé', rejected: 'Refusé' };
 const OFFER_STATUS = { pending: 'En attente', approved: 'Publiée', rejected: 'Refusée' };
 const F = ({ label, name, value, ...p }) => <label>{label}<input name={name} defaultValue={value ?? ''} {...p} /></label>;
 const Region = ({ value }) => <label>Région<select name="region" defaultValue={value} required>{REGIONS.map(r => <option key={r}>{r}</option>)}</select></label>;
@@ -82,6 +83,29 @@ export default function Espace() {
     try { setData(await post(fd)); setState({ busy: false, msg: '', err: false }); } catch (error) { setState({ busy: false, msg: error.message, err: true }); }
   }
 
+  async function addDoc(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setState({ busy: true, msg: '', err: false });
+    try {
+      const fd = new FormData(form);
+      const img = await compress(fd.get('doc_file'), 1400);
+      if (!img) throw new Error('Choisissez une image.');
+      fd.set('doc_file', img, img.type === 'image/webp' ? 'doc.webp' : 'doc.jpg');
+      fd.set('action', 'doc_add');
+      setData(await post(fd));
+      form.reset();
+      setState({ busy: false, msg: 'Document envoyé ✓ Il sera examiné par l’équipe.', err: false });
+    } catch (error) { setState({ busy: false, msg: error.message, err: true }); }
+  }
+
+  async function removeDoc(id) {
+    if (!confirm('Supprimer ce document ?')) return;
+    const fd = new FormData();
+    fd.set('action', 'doc_delete'); fd.set('doc_id', id);
+    try { setData(await post(fd)); } catch (error) { setState({ busy: false, msg: error.message, err: true }); }
+  }
+
   async function removeOffer(id) {
     if (!confirm('Supprimer définitivement cette offre ?')) return;
     const fd = new FormData();
@@ -139,6 +163,32 @@ export default function Espace() {
         <button className="btn" disabled={state.busy}>{state.busy ? 'Enregistrement…' : 'Enregistrer mes modifications'}</button>
         {state.msg && <div className={`msg ${state.err ? 'err' : ''}`}>{state.msg}</div>}
       </form>
+
+      {!isEmployer && (
+        <div className="form-card">
+          <b>Mes réalisations et mes diplômes</b>
+          <p className="muted" style={{ margin: 0 }}>Les <b>réalisations</b> (photos de votre travail) sont publiées sur votre profil après validation. Les <b>diplômes</b> ne sont vus que par l’équipe Agrojobers : une fois vérifiés, votre profil reçoit le badge « Diplôme vérifié ».</p>
+          {(data.docs ?? []).length === 0 && <p className="muted">Aucun document pour le moment.</p>}
+          <div className="doc-grid">
+            {(data.docs ?? []).map(d => (
+              <div className="doc" key={d.id}>
+                {d.url && <img src={d.url} alt="" />}
+                <b>{d.title}</b>
+                <small>{d.kind === 'diploma' ? 'Diplôme (privé)' : 'Réalisation'} · {DOC_STATUS[d.status] ?? d.status}</small>
+                <button type="button" className="btn outline sm" onClick={() => removeDoc(d.id)}>Supprimer</button>
+              </div>
+            ))}
+          </div>
+          <form onSubmit={addDoc} className="cform">
+            <label>Type
+              <select name="doc_kind"><option value="work">Réalisation (photo publique après validation)</option><option value="diploma">Diplôme ou certificat (privé)</option></select>
+            </label>
+            <F label="Titre" name="doc_title" required maxLength="120" placeholder="Ex. Licence en agronomie, ou Verger de 5 hectares" />
+            <label>Image<input name="doc_file" type="file" accept="image/*" required /></label>
+            <button className="btn" disabled={state.busy}>Ajouter</button>
+          </form>
+        </div>
+      )}
 
       {isEmployer && (
         <>
