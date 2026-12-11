@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { money } from '../../lib/format.js';
 
 const TABLES = {
   employers: 'Employeurs', professionals: 'Professionnels', providers: 'Prestataires', job_offers: 'Offres d’emploi', member_documents: 'Diplômes et réalisations', reviews: 'Avis', contact_requests: 'Demandes de contact' };
@@ -45,11 +46,14 @@ export default function Admin() {
     }
     setCounts(next);
     if (table === 'stats') {
-      const [daily, totals, top] = await Promise.all([
-        db.rpc('admin_stats', { days }), db.rpc('admin_visit_totals', { days }), db.rpc('admin_top_pages', { days })]);
+      const [daily, totals, top, rev, revAll] = await Promise.all([
+        db.rpc('admin_stats', { days }), db.rpc('admin_visit_totals', { days }), db.rpc('admin_top_pages', { days }),
+        db.rpc('admin_revenue', { days }), db.rpc('admin_revenue_total')]);
       const error = daily.error || totals.error || top.error;
       if (error) return setMsg('Statistiques indisponibles : ' + error.message + ' (le SQL 0007 a-t-il été exécuté ?)');
-      return setStats({ daily: daily.data ?? [], totals: (totals.data ?? [])[0] ?? { unique_visitors: 0, views: 0 }, top: top.data ?? [] });
+      const revenue = Object.fromEntries((rev.data ?? []).map(r => [r.day, r]));
+      return setStats({ daily: daily.data ?? [], totals: (totals.data ?? [])[0] ?? { unique_visitors: 0, views: 0 }, top: top.data ?? [],
+        revenue, revenueTotal: (revAll.data ?? [])[0] ?? { amount: 0, paid: 0 }, revenueOk: !rev.error && !revAll.error });
     }
     const { data, error } = await db.from(table).select('*').order('created_at', { ascending: false }).limit(200);
     if (error) return setMsg('Accès refusé ou erreur : ' + error.message);
@@ -86,6 +90,12 @@ export default function Admin() {
     let json = null; try { json = await res.json(); } catch { /* réponse non JSON */ }
     if (!json?.ok) return setMsg(json?.message || 'Réinitialisation impossible.');
     setMsg(''); setReset(json);
+  };
+  const savePayment = async (r, raw) => {
+    const amount = Math.round(Number(raw));
+    const patch = amount > 0 ? { fee_xaf: amount, paid_at: r.paid_at ?? new Date().toISOString(), status: 'done' } : { fee_xaf: null, paid_at: null };
+    const { error } = await db.from('contact_requests').update(patch).eq('id', r.id);
+    error ? setMsg(error.message) : load();
   };
   const toggleTrusted = async r => { const { error } = await db.from('employers').update({ trusted: !r.trusted }).eq('id', r.id); error ? setMsg(error.message) : load(); };
   const setStatus = async (id, status) => { const { error } = await db.from(table).update({ status }).eq('id', id); error ? setMsg(error.message) : load(); };
@@ -154,6 +164,13 @@ export default function Admin() {
           <div className="adm-row" key={r.id}>
             <div className="top-line">{thumbs[r.photo_path || r.logo_path || r.file_path] && <a href={thumbs[r.photo_path || r.logo_path || r.file_path]} target="_blank" rel="noopener" title="Ouvrir en grand"><img className="adm-thumb" src={thumbs[r.photo_path || r.logo_path || r.file_path]} alt="" /></a>}<b>{table === 'member_documents' ? `${r.kind === 'diploma' ? '🎓 Diplôme' : '📷 Réalisation'} — ${r.title} (${names[r.owner_id] ?? 'profil supprimé'})` : table === 'reviews' ? `★ ${r.rating} — ${names[r.target_id] ?? 'profil supprimé'}` : (r.full_name || r.company_name || r.name || r.title || r.requester_name)}</b><em className={r.status}>{r.status}</em>{r.is_demo && <em>exemple</em>}</div>
             {Object.entries(r).filter(([k, v]) => v !== null && v !== '' && !HIDDEN.includes(k)).map(([k, v]) => <small key={k}><b>{k}</b> : {Array.isArray(v) ? v.join(', ') : String(v)}</small>)}
+            {isRequest && (
+              <form className="pay" onSubmit={e => { e.preventDefault(); savePayment(r, new FormData(e.currentTarget).get('amount')); }}>
+                <input name="amount" type="number" min="0" step="500" placeholder="Montant encaissé (FCFA)" defaultValue={r.fee_xaf ?? ''} />
+                <button className="adm-btn">{r.paid_at ? 'Modifier le paiement' : 'Enregistrer le paiement'}</button>
+                {r.paid_at && <small>Encaissé : {money(r.fee_xaf)} le {new Date(r.paid_at).toLocaleDateString('fr-FR')}</small>}
+              </form>
+            )}
             <div className="act">
               {table === 'employers'
                 ? <button className="adm-btn" onClick={() => toggleTrusted(r)}>{r.trusted ? 'Retirer la confiance' : 'Marquer de confiance'}</button>
@@ -203,6 +220,8 @@ function Stats({ stats, counts, days, setDays, go }) {
             <div><b>{sum('employers')}</b><span>employeurs</span></div>
             <div><b>{sum('offers')}</b><span>offres déposées</span></div>
             <div><b>{sum('contacts')}</b><span>demandes de contact</span></div>
+            {stats.revenueOk && <div className="money"><b>{money(Object.values(stats.revenue).reduce((n, r) => n + Number(r.amount), 0)) ?? '0 FCFA'}</b><span>chiffre d’affaires sur la période ({Object.values(stats.revenue).reduce((n, r) => n + Number(r.paid), 0)} mise(s) en relation payée(s))</span></div>}
+            {stats.revenueOk && <div className="money"><b>{money(stats.revenueTotal.amount) ?? '0 FCFA'}</b><span>chiffre d’affaires total ({stats.revenueTotal.paid} paiement(s))</span></div>}
           </div>
           <p className="muted">Un visiteur qui revient le même jour n’est compté qu’une fois ; le total des visiteurs uniques ci-dessus ne compte aussi qu’une fois une même personne sur toute la période.</p>
           <div className="stat-chart" aria-label="Visiteurs uniques par jour">
@@ -212,9 +231,9 @@ function Stats({ stats, counts, days, setDays, go }) {
           </div>
           <div className="stat-scroll">
             <table className="stat-table">
-              <thead><tr><th>Jour</th><th>Visiteurs</th><th>Pages vues</th><th>Profils</th><th>Prestataires</th><th>Employeurs</th><th>Offres</th><th>Contacts</th><th>Avis</th></tr></thead>
+              <thead><tr><th>Jour</th><th>Visiteurs</th><th>Pages vues</th><th>Profils</th><th>Prestataires</th><th>Employeurs</th><th>Offres</th><th>Contacts</th><th>Avis</th>{stats.revenueOk && <th>Encaissé</th>}</tr></thead>
               <tbody>{stats.daily.map(d => (
-                <tr key={d.day}><td>{fmt(d.day)}</td><td>{d.visitors}</td><td>{d.views}</td><td>{d.professionals}</td><td>{d.providers}</td><td>{d.employers}</td><td>{d.offers}</td><td>{d.contacts}</td><td>{d.reviews}</td></tr>
+                <tr key={d.day}><td>{fmt(d.day)}</td><td>{d.visitors}</td><td>{d.views}</td><td>{d.professionals}</td><td>{d.providers}</td><td>{d.employers}</td><td>{d.offers}</td><td>{d.contacts}</td><td>{d.reviews}</td>{stats.revenueOk && <td>{Number(stats.revenue[d.day]?.amount) > 0 ? money(stats.revenue[d.day].amount) : '–'}</td>}</tr>
               ))}</tbody>
             </table>
           </div>

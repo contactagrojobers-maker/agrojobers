@@ -10,7 +10,7 @@ export default async function Page({ searchParams }) {
     <>
       <PageHead image="/images/banniere-prestataires.webp" eyebrow="ENTREPRISES PRESTATAIRES" title="Des entreprises pour vos besoins agricoles." />
       <main className="wrap">
-        <Filter action="/prestataires" sp={searchParams} placeholder="Entreprise ou service" levels={false} />
+        <Filter tasksOption action="/prestataires" sp={searchParams} placeholder="Entreprise ou service" levels={false} />
         <div className="cards">{items.map(i => <ProviderCard key={i.id} p={i} />)}</div>
         {!items.length && <Empty filtered={isFiltered(searchParams)} />}
       </main>

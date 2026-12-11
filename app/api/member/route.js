@@ -24,7 +24,7 @@ async function view(db, me) {
   const photoUrl = path ? (await db.storage.from('media').createSignedUrl(path, 3600)).data?.signedUrl ?? null : null;
   let offers = null;
   if (me.kind === 'employer') {
-    const { data } = await db.from('job_offers').select('id, title, status, created_at, city, region, contract_type, deadline, closed_at, expires_at')
+    const { data } = await db.from('job_offers').select('id, title, status, created_at, city, region, contract_type, deadline, closed_at, expires_at, kind, task_type')
       .eq('employer_id', me.row.id).order('created_at', { ascending: false });
     offers = data ?? [];
   }
@@ -55,6 +55,7 @@ async function offerCreate(db, me, f) {
     city: txt(f('city'), 80) || null, region: txt(f('region'), 80), contract_type: contract(f('contract_type')),
     salary: txt(f('salary'), 80) || null, deadline: isoDate(f('deadline')),
     status: me.row.trusted ? 'approved' : 'pending',
+    kind: f('offer_kind') === 'task' ? 'task' : 'job', task_type: f('offer_kind') === 'task' ? txt(f('task_type'), 60) || null : null,
   });
   if (error) return fail('Publication impossible. Réessayez dans un instant.', 500, error.message);
   return Response.json(await view(db, me));
@@ -117,11 +118,11 @@ async function handlePost(request) {
     if (!txt(f('full_name'), 120) || !txt(f('job_title'), 120) || !txt(f('city'), 80) || !txt(f('region'), 80)) return fail('Veuillez remplir tous les champs obligatoires.');
     update = { full_name: txt(f('full_name'), 120), job_title: txt(f('job_title'), 120), level: level(f('level')), skills: list(f('skills')),
       city: txt(f('city'), 80), region: txt(f('region'), 80), experience_years: Math.min(60, Math.max(0, parseInt(f('experience_years')) || 0)),
-      bio: txt(f('bio'), 1500), whatsapp: wa };
+      bio: txt(f('bio'), 1500), whatsapp: wa, available_for_tasks: f('available_for_tasks') === 'on' };
   } else if (me.kind === 'provider') {
     if (!txt(f('company_name'), 160) || !txt(f('contact_name'), 120) || !txt(f('city'), 80) || !txt(f('region'), 80)) return fail('Veuillez remplir tous les champs obligatoires.');
     update = { company_name: txt(f('company_name'), 160), services: list(f('services')), city: txt(f('city'), 80), region: txt(f('region'), 80),
-      description: txt(f('description'), 2000), contact_name: txt(f('contact_name'), 120), whatsapp: wa };
+      description: txt(f('description'), 2000), contact_name: txt(f('contact_name'), 120), whatsapp: wa, available_for_tasks: f('available_for_tasks') === 'on' };
   } else {
     if (!txt(f('name'), 160) || !txt(f('region'), 80)) return fail('Veuillez remplir le nom et la région.');
     update = { name: txt(f('name'), 160), city: txt(f('city'), 80) || null, region: txt(f('region'), 80), whatsapp: wa };

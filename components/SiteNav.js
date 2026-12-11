@@ -11,6 +11,7 @@ export default function SiteNav() {
         <a href="/professionnels">Trouver un professionnel</a>
         <a href="/prestataires">Trouver une entreprise</a>
         <a href="/offres">Offres d’emploi</a>
+        <a href="/taches">Tâches ponctuelles</a>
         <a href="/a-propos">À propos</a>
       </nav>
       <div className="actions" onClick={close}>

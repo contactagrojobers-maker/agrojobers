@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { memberDb } from '../../../lib/memberClient.js';
+import OfferFields from '../../../components/OfferFields.js';
 import { compress } from '../../../lib/compress.js';
 
 const REGIONS = ['Adamaoua', 'Centre', 'Est', 'Extrême-Nord', 'Littoral', 'Nord', 'Nord-Ouest', 'Ouest', 'Sud', 'Sud-Ouest'];
@@ -150,12 +151,14 @@ export default function Espace() {
           <F label="Compétences (séparées par des virgules)" name="skills" value={(p.skills ?? []).join(', ')} />
           <F label="Années d’expérience" name="experience_years" type="number" min="0" max="60" value={p.experience_years} />
           <F label="Ville" name="city" value={p.city} required /><Region value={p.region} />
+          <label className="check"><input type="checkbox" name="available_for_tasks" defaultChecked={Boolean(p.available_for_tasks)} /> Disponible pour des tâches ponctuelles (défrichage, sarclage, nettoyage…)</label>
           <label>Présentation<textarea name="bio" rows="5" maxLength="1500" defaultValue={p.bio ?? ''} /></label>
         </> : <>
           <F label="Nom de l’entreprise" name="company_name" value={p.company_name} required />
           <F label="Personne à contacter" name="contact_name" value={p.contact_name} required />
           <F label="Services proposés (séparés par des virgules)" name="services" value={(p.services ?? []).join(', ')} />
           <F label="Ville" name="city" value={p.city} required /><Region value={p.region} />
+          <label className="check"><input type="checkbox" name="available_for_tasks" defaultChecked={Boolean(p.available_for_tasks)} /> Disponible pour des tâches ponctuelles (défrichage, sarclage, nettoyage…)</label>
           <label>Description<textarea name="description" rows="5" maxLength="2000" defaultValue={p.description ?? ''} /></label>
         </>}
         <F label="WhatsApp (facultatif)" name="whatsapp" type="tel" value={p.whatsapp} placeholder="+237 6XX XXX XXX" />
@@ -202,7 +205,7 @@ export default function Espace() {
               const cls = closed || expired ? 'rejected' : o.status;
               return (
                 <div className="offer-row" key={o.id}>
-                  <div><b>{o.title}</b><small>{[o.contract_type, o.city || o.region].filter(Boolean).join(' · ')}{!closed && !expired && o.status === 'approved' && o.expires_at ? ` · en ligne jusqu’au ${new Date(o.expires_at).toLocaleDateString('fr-FR')}` : ''}</small></div>
+                  <div><b>{o.title}</b><small>{[o.kind === 'task' ? ('Tâche · ' + (o.task_type || '')) : o.contract_type, o.city || o.region].filter(Boolean).join(' · ')}{!closed && !expired && o.status === 'approved' && o.expires_at ? ` · en ligne jusqu’au ${new Date(o.expires_at).toLocaleDateString('fr-FR')}` : ''}</small></div>
                   <em className={cls}>{label}</em>
                   <div className="offer-act">
                     {!closed && !expired && <button type="button" className="btn outline sm" onClick={() => offerAction('offer_close', o.id, 'Le poste est pourvu ? L’offre sera retirée du site.')}>Poste pourvu</button>}
@@ -215,12 +218,8 @@ export default function Espace() {
             })}
           </div>
           <form className="form-card" onSubmit={createOffer}>
-            <b>Publier une nouvelle offre</b>
-            <F label="Intitulé du poste" name="title" required />
-            <label>Niveau<select name="wanted_level"><option value="ouvrier">Ouvrier</option><option value="technicien">Technicien</option><option value="ingenieur">Ingénieur</option><option value="autre">Autre</option></select></label>
-            <label>Type de contrat<select name="contract_type"><option value="">Non précisé</option><option>CDI</option><option>CDD</option><option>Saisonnier</option><option>Stage</option><option>Prestation</option></select></label>
-            <F label="Salaire en FCFA (facultatif)" name="salary" maxLength="80" placeholder="Ex. 60000 ou 60000 - 80000" />
-            <F label="Date limite (facultatif)" name="deadline" type="date" />
+            <b>Publier une annonce (offre ou tâche ponctuelle)</b>
+            <OfferFields />
             <F label="Ville" name="city" /><Region value={p.region} />
             <label>Description<textarea name="description" rows="5" maxLength="3000" required /></label>
             <button className="btn" disabled={state.busy}>Publier l’offre</button>

@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import OfferFields from '../../../components/OfferFields.js';
 import Turnstile, { resetTurnstile } from '../../../components/Turnstile.js';
 import { compress } from '../../../lib/compress.js';
 
@@ -94,6 +95,7 @@ export default function Form() {
         <Field label="Années d’expérience" name="experience_years" type="number" min="0" max="60" />
         <Field label="Ville" name="city" required /><Region />
         <label>Présentation (quelques lignes sur votre parcours)<textarea name="bio" rows="4" maxLength="1500" /></label>
+        <label className="check"><input type="checkbox" name="available_for_tasks" /> Disponible pour des tâches ponctuelles (défrichage, sarclage, nettoyage…)</label>
         <label>Photo (facultative)<input name="photo" type="file" accept="image/*" /></label>
       </>}
       {kind === 'provider' && <>
@@ -102,14 +104,11 @@ export default function Form() {
         <Field label="Services proposés (séparés par des virgules)" name="services" />
         <Field label="Ville" name="city" required /><Region />
         <label>Description de l’entreprise<textarea name="description" rows="4" maxLength="2000" /></label>
+        <label className="check"><input type="checkbox" name="available_for_tasks" /> Disponible pour des tâches ponctuelles (défrichage, sarclage, nettoyage…)</label>
         <label>Logo (facultatif)<input name="photo" type="file" accept="image/*" /></label>
       </>}
       {kind === 'offer' && <>
-        <Field label="Intitulé du poste" name="title" required />
-        <Level name="wanted_level" />
-        <label>Type de contrat<select name="contract_type"><option value="">Non précisé</option><option>CDI</option><option>CDD</option><option>Saisonnier</option><option>Stage</option><option>Prestation</option></select></label>
-        <Field label="Salaire en FCFA (facultatif)" name="salary" maxLength="80" placeholder="Ex. 60000 ou 60000 - 80000" />
-        <Field label="Date limite de candidature (facultatif)" name="deadline" type="date" />
+        <OfferFields />
         <label>Description<textarea name="description" rows="5" maxLength="3000" required /></label>
         <Field label="Ville" name="city" /><Region />
         <Field label="Nom de l’employeur ou de l’entreprise" name="employer_name" required />

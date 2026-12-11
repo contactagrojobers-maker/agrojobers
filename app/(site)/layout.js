@@ -12,7 +12,7 @@ export default function SiteLayout({ children }) {
       {children}
       <footer className="site-footer">
         <div><a className="logo logo-light" href="/" aria-label="Agrojobers" /><p>Faire grandir l’emploi agricole,<br />un talent à la fois.</p></div>
-        <div><b>RECRUTER</b><a href="/professionnels">Professionnels</a><a href="/prestataires">Prestataires</a><a href="/offres">Offres d’emploi</a></div>
+        <div><b>RECRUTER</b><a href="/professionnels">Professionnels</a><a href="/prestataires">Prestataires</a><a href="/offres">Offres d’emploi</a><a href="/taches">Tâches ponctuelles</a></div>
         <div><b>S’INSCRIRE</b><a href="/rejoindre">Professionnel</a><a href="/rejoindre">Entreprise prestataire</a><a href="/rejoindre">Employeur</a></div>
         <div><b>AGROJOBERS</b><a href="/a-propos">À propos</a><a href="/connexion">Mon espace</a></div>
         <div><b>CONTACT</b><a href={`tel:+${WA}`}>+237 675 998 580</a><a href="mailto:contact.agrojobers@gmail.com">contact.agrojobers@gmail.com</a></div>

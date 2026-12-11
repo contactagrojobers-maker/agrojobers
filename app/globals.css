@@ -158,3 +158,12 @@ input,select,textarea{width:100%;border:1px solid #cedacd;background:#fff;border
 .gallery figcaption{font-size:12px;color:#4b5563;margin-top:2px}
 .reset-box{background:#fff8e1;border:1px solid #f0d878;border-radius:12px;padding:14px;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .reset-box p{width:100%;margin:4px 0}.reset-box code{background:#fff;padding:2px 6px;border-radius:4px;font-size:15px}
+
+/* ===== Lot 15 : tâches ponctuelles, chiffre d'affaires ===== */
+.check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.check input{width:auto;flex:0 0 auto}
+.filterbar .check{flex:1 1 100%;font-weight:500}
+.badge-task{display:inline-block;background:#fff3d6;color:#8a5a00;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;margin:2px 0 6px}
+.stat-cards .money{background:#fff8e1;border-color:#f0d878}
+.pay{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.pay input{flex:1 1 200px;padding:8px 10px;border:1px solid #cfd8c4;border-radius:8px}

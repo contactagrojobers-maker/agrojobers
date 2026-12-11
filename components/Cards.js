@@ -25,7 +25,7 @@ export const PageHead = ({ eyebrow, title, text, image }) => (
   </section>
 );
 
-export const Filter = ({ action, sp = {}, placeholder, levels = true, levelLabel = 'Toutes les catégories' }) => (
+export const Filter = ({ action, sp = {}, placeholder, levels = true, levelLabel = 'Toutes les catégories', tasksOption = false }) => (
   <form className="filterbar" action={action} method="get">
     <input name="q" defaultValue={sp.q ?? ''} placeholder={placeholder} />
     <input name="city" defaultValue={sp.city ?? ''} placeholder="Ville" />
@@ -39,11 +39,12 @@ export const Filter = ({ action, sp = {}, placeholder, levels = true, levelLabel
       <option value="">Toutes les régions</option>
       {REGIONS.map(r => <option key={r}>{r}</option>)}
     </select>
+    {tasksOption && <label className="check"><input type="checkbox" name="tasks" value="1" defaultChecked={sp.tasks === '1'} /> Disponible pour tâches ponctuelles</label>}
     <button className="btn">Rechercher →</button>
   </form>
 );
 
-export const isFiltered = sp => Boolean(sp.q || sp.city || sp.level || sp.region);
+export const isFiltered = sp => Boolean(sp.q || sp.city || sp.level || sp.region || sp.tasks);
 
 export const Empty = ({ filtered }) => (
   <p className="muted">{filtered ? 'Aucun résultat pour cette recherche.' : 'Bientôt disponible.'}</p>
@@ -60,6 +61,7 @@ export const ProCard = ({ p }) => {
         <p className="role">{p.job_title}</p>
         <Stars rating={p.rating} />
         {p.verified && <span className="badge-ok">✓ Diplôme vérifié</span>}
+        {p.available_for_tasks && <span className="badge-task">Disponible pour tâches ponctuelles</span>}
         <p className="meta">{[LEVELS[p.level], years(p.experience_years), p.city].filter(Boolean).join(' · ')}</p>
         {p.bio && <p className="excerpt">{p.bio}</p>}
         <div className="chips">{skills.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
@@ -82,6 +84,7 @@ export const ProviderCard = ({ p }) => {
         <h3>{p.company_name}</h3>
         <Stars rating={p.rating} />
         {p.verified && <span className="badge-ok">✓ Diplôme vérifié</span>}
+        {p.available_for_tasks && <span className="badge-task">Disponible pour tâches ponctuelles</span>}
         <p className="meta">{place(p)}</p>
         {p.description && <p className="excerpt">{p.description}</p>}
         <div className="chips">{services.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
@@ -100,12 +103,12 @@ export const OfferCard = ({ o }) => {
       <Cover name={o.title} domain={domain} fallback />
       <div>
         <h3>{o.title}</h3>
-        <p className="meta">{[o.employer_name, LEVELS[o.wanted_level], o.city || o.region].filter(Boolean).join(' · ')}</p>
+        <p className="meta">{[o.kind === 'task' ? 'Tâche ponctuelle' : null, o.employer_name, o.kind === 'task' ? null : LEVELS[o.wanted_level], o.city || o.region].filter(Boolean).join(' · ')}</p>
         <p className="excerpt">{o.description}</p>
-        <div className="chips">{[o.contract_type, money(o.salary)].filter(Boolean).map(s => <small key={s}>{s}</small>)}</div>
-        <Detail title={o.title} subtitle="Offre d’emploi" image={domainImage(domain) || DEFAULT_IMG} tag={domain?.label}
-          facts={[['Employeur', o.employer_name], ['Contrat', o.contract_type], ['Niveau recherché', LEVELS[o.wanted_level]], ['Salaire', money(o.salary)], ['Localisation', place(o)], ['Date limite', day(o.deadline)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
-          cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel="Postuler via Agrojobers" review={o.employer_id ? { kind: 'employer', id: o.employer_id, label: o.employer_name } : null} />
+        <div className="chips">{[o.task_type, o.contract_type, money(o.salary)].filter(Boolean).map(s => <small key={s}>{s}</small>)}</div>
+        <Detail title={o.title} subtitle={o.kind === 'task' ? 'Tâche ponctuelle' : 'Offre d’emploi'} image={domainImage(domain) || DEFAULT_IMG} tag={domain?.label}
+          facts={[['Employeur', o.employer_name], ['Type de tâche', o.task_type], ['Contrat', o.contract_type], ['Niveau recherché', o.kind === 'task' ? null : LEVELS[o.wanted_level]], [o.kind === 'task' ? 'Budget' : 'Salaire', money(o.salary)], ['Localisation', place(o)], [o.kind === 'task' ? 'Date souhaitée' : 'Date limite', day(o.deadline)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
+          cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel={o.kind === 'task' ? 'Proposer mes services via Agrojobers' : 'Postuler via Agrojobers'} review={o.employer_id ? { kind: 'employer', id: o.employer_id, label: o.employer_name } : null} />
       </div>
     </article>
   );

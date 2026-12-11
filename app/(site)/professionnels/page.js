@@ -10,7 +10,7 @@ export default async function Page({ searchParams }) {
     <>
       <PageHead image="/images/banniere-professionnels.webp" eyebrow="PROFESSIONNELS" title="Trouvez le bon professionnel agricole." />
       <main className="wrap">
-        <Filter action="/professionnels" sp={searchParams} placeholder="Métier ou nom" />
+        <Filter tasksOption action="/professionnels" sp={searchParams} placeholder="Métier ou nom" />
         <div className="cards">{items.map(i => <ProCard key={i.id} p={i} />)}</div>
         {!items.length && <Empty filtered={isFiltered(searchParams)} />}
       </main>

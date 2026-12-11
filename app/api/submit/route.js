@@ -56,18 +56,19 @@ async function handle(request) {
     table = 'professionals'; mediaColumn = 'photo_path';
     row = { full_name: txt(f('full_name'), 120), job_title: txt(f('job_title'), 120), level: level(f('level')), skills: list(f('skills')),
       city: txt(f('city'), 80), region: txt(f('region'), 80), experience_years: Math.min(60, Math.max(0, parseInt(f('experience_years')) || 0)),
-      bio: txt(f('bio'), 1500), phone: tel, whatsapp: wa };
+      bio: txt(f('bio'), 1500), phone: tel, whatsapp: wa, available_for_tasks: f('available_for_tasks') === 'on' };
   } else if (kind === 'provider') {
     if (!txt(f('company_name'), 160) || !txt(f('contact_name'), 120) || !txt(f('city'), 80) || !txt(f('region'), 80)) return fail('Veuillez remplir tous les champs obligatoires.');
     table = 'providers'; mediaColumn = 'logo_path';
     row = { company_name: txt(f('company_name'), 160), services: list(f('services')), city: txt(f('city'), 80), region: txt(f('region'), 80),
-      description: txt(f('description'), 2000), contact_name: txt(f('contact_name'), 120), phone: tel, whatsapp: wa };
+      description: txt(f('description'), 2000), contact_name: txt(f('contact_name'), 120), phone: tel, whatsapp: wa, available_for_tasks: f('available_for_tasks') === 'on' };
   } else if (kind === 'offer') {
     if (!txt(f('title'), 160) || !txt(f('description'), 3000) || !txt(f('region'), 80) || !txt(f('employer_name'), 120)) return fail('Veuillez remplir tous les champs obligatoires.');
     table = 'job_offers';
     row = { title: txt(f('title'), 160), wanted_level: level(f('wanted_level')), description: txt(f('description'), 3000),
       city: txt(f('city'), 80) || null, region: txt(f('region'), 80), employer_name: txt(f('employer_name'), 120), employer_phone: tel,
-      contract_type: CONTRACTS.includes(f('contract_type')) ? f('contract_type') : null, salary: txt(f('salary'), 80) || null, deadline: isoDate(f('deadline')) };
+      contract_type: CONTRACTS.includes(f('contract_type')) ? f('contract_type') : null, salary: txt(f('salary'), 80) || null, deadline: isoDate(f('deadline')),
+      kind: f('offer_kind') === 'task' ? 'task' : 'job', task_type: f('offer_kind') === 'task' ? txt(f('task_type'), 60) || null : null };
   } else if (kind === 'contact') {
     if (!['professional', 'provider'].includes(f('target_kind')) || !txt(f('target_id'), 40) || !txt(f('requester_name'), 120)) return fail('Demande incomplète.');
     table = 'contact_requests';
