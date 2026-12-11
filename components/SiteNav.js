@@ -8,9 +8,9 @@ export default function SiteNav() {
     <header className={`nav ${open ? 'open' : ''}`}>
       <a className="logo" href="/" aria-label="Agrojobers" />
       <nav className="links" onClick={close}>
-        <a href="/#professionnels">Trouver un professionnel</a>
-        <a href="/#prestataires">Trouver une entreprise</a>
-        <a href="/#offres">Voir les offres</a>
+        <a href="/professionnels">Trouver un professionnel</a>
+        <a href="/prestataires">Trouver une entreprise</a>
+        <a href="/offres">Voir les offres</a>
       </nav>
       <div className="actions" onClick={close}>
         <a className="btn" href="/rejoindre">S’inscrire / publier une offre</a>

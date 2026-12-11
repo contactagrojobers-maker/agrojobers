@@ -50,3 +50,8 @@ input,select,textarea{width:100%;border:1px solid #cedacd;background:#fff;border
 .adm-btn{border:0;border-radius:4px;background:#285842;color:#fff;padding:9px 13px;font:700 11px var(--sans);cursor:pointer}.adm-btn:hover{background:#173f2d}.adm-btn.alt{background:#fff;color:#285842;border:1px solid #bfcfc0}
 .adm-login{max-width:420px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:8px;padding:30px}.adm-login label{display:block;font-size:12px;font-weight:700;margin:14px 0 6px}.adm-login .logo{margin:0 auto 10px}
 @media(max-width:850px){.adm{grid-template-columns:1fr}.adm-side{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.adm-side .logo,.adm-side p{display:none}.adm-side .bottom{margin:0;border:0;padding:0;display:flex}.adm-main{padding:20px 16px}}
+/* Lisibilité du bandeau d'accueil + recherche + pages */
+.page-hero h1{color:#0d3321}.page-hero p{color:#34493c;font-size:16px}.page-hero .eyebrow{color:#5c8a22}.cta{display:flex;gap:10px;flex-wrap:wrap}
+.filterbar{background:#fff;border:1px solid var(--line);padding:12px;border-radius:7px;display:grid;grid-template-columns:1.4fr 1fr auto;gap:8px;margin:0 0 28px}
+.more{margin-top:24px}.profile-card.offer>div{padding:20px}
+@media(max-width:800px){.filterbar{grid-template-columns:1fr}}
