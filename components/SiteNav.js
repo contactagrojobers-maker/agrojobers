@@ -10,7 +10,8 @@ export default function SiteNav() {
       <nav className="links" onClick={close}>
         <a href="/professionnels">Trouver un professionnel</a>
         <a href="/prestataires">Trouver une entreprise</a>
-        <a href="/offres">Voir les offres</a>
+        <a href="/offres">Offres d’emploi</a>
+        <a href="/a-propos">À propos</a>
       </nav>
       <div className="actions" onClick={close}>
         <a href="/connexion">Mon espace</a>

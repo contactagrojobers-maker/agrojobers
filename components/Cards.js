@@ -1,5 +1,6 @@
 import { LEVELS, REGIONS, domainFor, initials, wa } from '../lib/catalogue.js';
 import Detail from './Detail.js';
+import Stars from './Stars.js';
 
 const years = n => (n > 0 ? `${n} an${n > 1 ? 's' : ''} d’expérience` : null);
 const place = x => [x.city, x.region].filter(Boolean).join(', ');
@@ -21,9 +22,16 @@ export const PageHead = ({ eyebrow, title, text, image }) => (
   </section>
 );
 
-export const Filter = ({ action, sp = {}, placeholder }) => (
+export const Filter = ({ action, sp = {}, placeholder, levels = true, levelLabel = 'Toutes les catégories' }) => (
   <form className="filterbar" action={action} method="get">
     <input name="q" defaultValue={sp.q ?? ''} placeholder={placeholder} />
+    <input name="city" defaultValue={sp.city ?? ''} placeholder="Ville" />
+    {levels && (
+      <select name="level" defaultValue={sp.level ?? ''}>
+        <option value="">{levelLabel}</option>
+        {Object.entries(LEVELS).filter(([k]) => k !== 'autre').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+      </select>
+    )}
     <select name="region" defaultValue={sp.region ?? ''}>
       <option value="">Toutes les régions</option>
       {REGIONS.map(r => <option key={r}>{r}</option>)}
@@ -31,6 +39,8 @@ export const Filter = ({ action, sp = {}, placeholder }) => (
     <button className="btn">Rechercher →</button>
   </form>
 );
+
+export const isFiltered = sp => Boolean(sp.q || sp.city || sp.level || sp.region);
 
 export const Empty = ({ filtered }) => (
   <p className="muted">{filtered ? 'Aucun résultat pour cette recherche.' : 'Bientôt disponible.'}</p>
@@ -45,13 +55,14 @@ export const ProCard = ({ p }) => {
       <div>
         <h3>{p.full_name}</h3>
         <p className="role">{p.job_title}</p>
+        <Stars rating={p.rating} />
         <p className="meta">{[LEVELS[p.level], years(p.experience_years), p.city].filter(Boolean).join(' · ')}</p>
         {p.bio && <p className="excerpt">{p.bio}</p>}
         <div className="chips">{skills.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={p.full_name} subtitle={p.job_title} image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
           facts={[['Niveau', LEVELS[p.level]], ['Expérience', years(p.experience_years)], ['Localisation', place(p)], ['Membre depuis', since(p.created_at)]].filter(([, v]) => v)}
           chips={skills} text={p.bio}
-          cta={wa(`Bonjour Agrojobers, je souhaite contacter le professionnel « ${p.full_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'professional', id: p.id }} />
+          cta={wa(`Bonjour Agrojobers, je souhaite contacter le professionnel « ${p.full_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'professional', id: p.id }} review={{ kind: 'professional', id: p.id }} />
       </div>
     </article>
   );
@@ -65,12 +76,13 @@ export const ProviderCard = ({ p }) => {
       <Cover name={p.company_name} src={p.photo} domain={domain} />
       <div>
         <h3>{p.company_name}</h3>
+        <Stars rating={p.rating} />
         <p className="meta">{place(p)}</p>
         {p.description && <p className="excerpt">{p.description}</p>}
         <div className="chips">{services.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={p.company_name} subtitle="Entreprise prestataire" image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
           facts={[['Localisation', place(p)], ['Membre depuis', since(p.created_at)]].filter(([, v]) => v)} chips={services} text={p.description}
-          cta={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'provider', id: p.id }} />
+          cta={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'provider', id: p.id }} review={{ kind: 'provider', id: p.id }} />
       </div>
     </article>
   );
@@ -88,7 +100,7 @@ export const OfferCard = ({ o }) => {
         <div className="chips">{[o.contract_type, o.salary].filter(Boolean).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={o.title} subtitle="Offre d’emploi" image={domainImage(domain)} tag={domain?.label}
           facts={[['Employeur', o.employer_name], ['Contrat', o.contract_type], ['Niveau recherché', LEVELS[o.wanted_level]], ['Salaire', o.salary], ['Localisation', place(o)], ['Date limite', day(o.deadline)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
-          cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel="Postuler via Agrojobers" />
+          cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel="Postuler via Agrojobers" review={o.employer_id ? { kind: 'employer', id: o.employer_id, label: o.employer_name } : null} />
       </div>
     </article>
   );

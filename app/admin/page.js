@@ -3,10 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 
 const TABLES = {
-  employers: 'Employeurs', professionals: 'Professionnels', providers: 'Prestataires', job_offers: 'Offres d’emploi', contact_requests: 'Demandes de contact' };
+  employers: 'Employeurs', professionals: 'Professionnels', providers: 'Prestataires', job_offers: 'Offres d’emploi', reviews: 'Avis', contact_requests: 'Demandes de contact' };
 const WAITING = {
-  employers: 'pending', professionals: 'pending', providers: 'pending', job_offers: 'pending', contact_requests: 'new' };
-const HIDDEN = ['id', 'user_id', 'name', 'created_at', 'updated_at', 'photo_path', 'logo_path', 'full_name', 'company_name', 'title', 'requester_name', 'status', 'is_demo'];
+  employers: 'pending', professionals: 'pending', providers: 'pending', job_offers: 'pending', reviews: 'pending', contact_requests: 'new' };
+const HIDDEN = ['id', 'user_id', 'name', 'created_at', 'updated_at', 'photo_path', 'logo_path', 'full_name', 'company_name', 'title', 'requester_name', 'status', 'is_demo', 'target_id', 'closed_at'];
 
 const digits = v => String(v ?? '').replace(/\D/g, '');
 const SITE = 'https://agrojobers.vercel.app';
@@ -14,18 +14,34 @@ const SITE = 'https://agrojobers.vercel.app';
 export default function Admin() {
   const db = useMemo(() => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY), []);
   const [session, setSession] = useState(null);
-  const [table, setTable] = useState('professionals');
+  const [table, setTable] = useState('stats');
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({});
   const [msg, setMsg] = useState('');
   const [thumbs, setThumbs] = useState({});
+  const [stats, setStats] = useState(null);
+  const [days, setDays] = useState(30);
+  const [names, setNames] = useState({});
 
   useEffect(() => { db.auth.getSession().then(({ data }) => setSession(data.session)); }, [db]);
 
   const load = useCallback(async () => {
+    setMsg('');
+    const next = {};
+    for (const t of Object.keys(TABLES)) {
+      const { count } = await db.from(t).select('*', { count: 'exact', head: true }).eq('status', WAITING[t]);
+      next[t] = count ?? 0;
+    }
+    setCounts(next);
+    if (table === 'stats') {
+      const [daily, totals, top] = await Promise.all([
+        db.rpc('admin_stats', { days }), db.rpc('admin_visit_totals', { days }), db.rpc('admin_top_pages', { days })]);
+      const error = daily.error || totals.error || top.error;
+      if (error) return setMsg('Statistiques indisponibles : ' + error.message + ' (le SQL 0007 a-t-il été exécuté ?)');
+      return setStats({ daily: daily.data ?? [], totals: (totals.data ?? [])[0] ?? { unique_visitors: 0, views: 0 }, top: top.data ?? [] });
+    }
     const { data, error } = await db.from(table).select('*').order('created_at', { ascending: false }).limit(200);
     if (error) return setMsg('Accès refusé ou erreur : ' + error.message);
-    setMsg('');
     const sorted = (data ?? []).sort((a, b) => Number(b.status === WAITING[table]) - Number(a.status === WAITING[table]));
     setRows(sorted);
     const paths = sorted.map(r => r.photo_path || r.logo_path).filter(Boolean);
@@ -33,13 +49,17 @@ export default function Admin() {
       const { data: urls } = await db.storage.from('media').createSignedUrls(paths, 600);
       setThumbs(Object.fromEntries((urls ?? []).map(u => [u.path, u.signedUrl])));
     } else setThumbs({});
-    const next = {};
-    for (const t of Object.keys(TABLES)) {
-      const { count } = await db.from(t).select('*', { count: 'exact', head: true }).eq('status', WAITING[t]);
-      next[t] = count ?? 0;
+    if (table === 'reviews' && sorted.length) {
+      const map = {};
+      for (const [kind, t, col] of [['professional', 'professionals', 'full_name'], ['provider', 'providers', 'company_name'], ['employer', 'employers', 'name']]) {
+        const ids = sorted.filter(r => r.target_kind === kind).map(r => r.target_id);
+        if (!ids.length) continue;
+        const { data: found } = await db.from(t).select(`id, ${col}`).in('id', ids);
+        for (const x of found ?? []) map[x.id] = x[col];
+      }
+      setNames(map);
     }
-    setCounts(next);
-  }, [db, table]);
+  }, [db, table, days]);
   useEffect(() => { if (session) load(); }, [session, load]);
 
   async function login(e) {
@@ -71,11 +91,12 @@ export default function Admin() {
   const isRequest = table === 'contact_requests';
   // Lien WhatsApp pour prévenir la personne concernée (profil validé, offre publiée, demande traitée).
   const notifyLink = r => {
-    const n = digits(r.whatsapp || r.phone || r.employer_phone || r.requester_phone);
+    const n = digits(r.whatsapp || r.phone || r.employer_phone || r.requester_phone || r.author_phone);
     if (!n) return null;
-    const name = r.full_name || r.company_name || r.name || r.requester_name || r.employer_name || '';
+    const name = r.full_name || r.company_name || r.name || r.requester_name || r.employer_name || r.author_name || '';
     const text = table === 'job_offers' ? `Bonjour ${name}, votre offre « ${r.title} » est maintenant publiée sur Agrojobers (${SITE}).`
       : table === 'employers' ? `Bonjour ${name}, votre compte employeur Agrojobers est actif. Connectez-vous sur ${SITE}/connexion pour publier et gérer vos offres.`
+      : table === 'reviews' ? `Bonjour ${name}, c’est l’équipe Agrojobers : nous vérifions l’avis que vous avez laissé. Pouvez-vous confirmer que c’est bien vous ?`
       : isRequest ? `Bonjour ${name}, c’est l’équipe Agrojobers au sujet de votre demande de contact.`
       : `Bonjour ${name}, votre profil est validé sur Agrojobers et visible par les employeurs (${SITE}). Connectez-vous sur ${SITE}/connexion avec votre numéro de téléphone et le mot de passe choisi à l’inscription pour modifier votre profil et votre photo.`;
     return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
@@ -85,6 +106,7 @@ export default function Admin() {
       <aside className="adm-side">
         <a className="logo" href="/" aria-label="Agrojobers" />
         <p>ESPACE ADMINISTRATEUR</p>
+        <button className={table === 'stats' ? 'on' : ''} onClick={() => setTable('stats')}>Statistiques</button>
         {Object.entries(TABLES).map(([k, v]) => (
           <button key={k} className={k === table ? 'on' : ''} onClick={() => setTable(k)}>{v}{counts[k] > 0 && <b>{counts[k]}</b>}</button>
         ))}
@@ -96,25 +118,84 @@ export default function Admin() {
       </aside>
       <main className="adm-main">
         <p className="kicker">CENTRE DE VALIDATION</p>
-        <h1>{TABLES[table]}</h1>
+        <h1>{table === 'stats' ? 'Statistiques' : TABLES[table]}</h1>
         {msg && <div className="msg err">{msg}</div>}
-        {!rows.length && !msg && <p className="muted">Rien à afficher pour le moment.</p>}
-        {rows.map(r => (
+        {table === 'stats' && <Stats stats={stats} counts={counts} days={days} setDays={setDays} go={setTable} />}
+        {table !== 'stats' && !rows.length && !msg && <p className="muted">Rien à afficher pour le moment.</p>}
+        {table !== 'stats' && rows.map(r => (
           <div className="adm-row" key={r.id}>
-            <div className="top-line">{thumbs[r.photo_path || r.logo_path] && <img className="adm-thumb" src={thumbs[r.photo_path || r.logo_path]} alt="" />}<b>{r.full_name || r.company_name || r.name || r.title || r.requester_name}</b><em className={r.status}>{r.status}</em>{r.is_demo && <em>exemple</em>}</div>
+            <div className="top-line">{thumbs[r.photo_path || r.logo_path] && <img className="adm-thumb" src={thumbs[r.photo_path || r.logo_path]} alt="" />}<b>{table === 'reviews' ? `★ ${r.rating} — ${names[r.target_id] ?? 'profil supprimé'}` : (r.full_name || r.company_name || r.name || r.title || r.requester_name)}</b><em className={r.status}>{r.status}</em>{r.is_demo && <em>exemple</em>}</div>
             {Object.entries(r).filter(([k, v]) => v !== null && v !== '' && !HIDDEN.includes(k)).map(([k, v]) => <small key={k}><b>{k}</b> : {Array.isArray(v) ? v.join(', ') : String(v)}</small>)}
             <div className="act">
               {table === 'employers'
                 ? <button className="adm-btn" onClick={() => toggleTrusted(r)}>{r.trusted ? 'Retirer la confiance' : 'Marquer de confiance'}</button>
                 : isRequest
-                ? <><button className="adm-btn" onClick={() => setStatus(r.id, 'in_progress')}>En cours</button><button className="adm-btn" onClick={() => setStatus(r.id, 'done')}>Terminé</button></>
-                : <><button className="adm-btn" onClick={() => setStatus(r.id, 'approved')}>Valider</button><button className="adm-btn alt" onClick={() => setStatus(r.id, 'rejected')}>Refuser</button></>}
-              {(r.status === 'approved' || isRequest) && notifyLink(r) && <a className="adm-btn wa" href={notifyLink(r)} target="_blank" rel="noopener">Prévenir par WhatsApp</a>}
+                ? <>
+                    {r.status === 'new' && <button className="adm-btn" onClick={() => setStatus(r.id, 'in_progress')}>En cours</button>}
+                    {(r.status === 'new' || r.status === 'in_progress') && <button className="adm-btn" onClick={() => setStatus(r.id, 'done')}>Terminé</button>}
+                    {(r.status === 'done' || r.status === 'cancelled') && <button className="adm-btn alt" onClick={() => setStatus(r.id, 'new')}>Rouvrir</button>}
+                  </>
+                : <>
+                    {r.status !== 'approved' && <button className="adm-btn" onClick={() => setStatus(r.id, 'approved')}>Valider</button>}
+                    {r.status === 'pending' && <button className="adm-btn alt" onClick={() => setStatus(r.id, 'rejected')}>Refuser</button>}
+                    {r.status === 'approved' && <button className="adm-btn alt" onClick={() => setStatus(r.id, 'rejected')}>Dépublier</button>}
+                  </>}
+              {(r.status === 'approved' || isRequest || table === 'reviews') && notifyLink(r) && <a className="adm-btn wa" href={notifyLink(r)} target="_blank" rel="noopener">Prévenir par WhatsApp</a>}
               <button className="adm-btn alt" onClick={() => remove(r.id)}>Supprimer</button>
             </div>
           </div>
         ))}
       </main>
     </div>
+  );
+}
+
+const fmt = d => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+
+function Stats({ stats, counts, days, setDays, go }) {
+  const todo = Object.entries(TABLES).filter(([k]) => counts[k] > 0);
+  const max = Math.max(1, ...(stats?.daily ?? []).map(d => Number(d.visitors)));
+  const sum = k => (stats?.daily ?? []).reduce((n, d) => n + Number(d[k]), 0);
+  return (
+    <>
+      <div className="stat-todo">
+        <b>À traiter</b>
+        {todo.length === 0 ? <span>Rien en attente 👍</span> : todo.map(([k, v]) => <button key={k} className="adm-btn" onClick={() => go(k)}>{counts[k]} · {v}</button>)}
+      </div>
+      <div className="stat-period">
+        {[7, 30, 90].map(n => <button key={n} className={`adm-btn ${days === n ? '' : 'alt'}`} onClick={() => setDays(n)}>{n} jours</button>)}
+      </div>
+      {!stats ? <p className="muted">Chargement…</p> : (
+        <>
+          <div className="stat-cards">
+            <div><b>{stats.totals.unique_visitors}</b><span>visiteurs uniques</span></div>
+            <div><b>{stats.totals.views}</b><span>pages vues (1 par visiteur et par page, par jour)</span></div>
+            <div><b>{sum('professionals') + sum('providers')}</b><span>inscriptions de profils</span></div>
+            <div><b>{sum('employers')}</b><span>employeurs</span></div>
+            <div><b>{sum('offers')}</b><span>offres déposées</span></div>
+            <div><b>{sum('contacts')}</b><span>demandes de contact</span></div>
+          </div>
+          <p className="muted">Un visiteur qui revient le même jour n’est compté qu’une fois ; le total des visiteurs uniques ci-dessus ne compte aussi qu’une fois une même personne sur toute la période.</p>
+          <div className="stat-chart" aria-label="Visiteurs uniques par jour">
+            {[...stats.daily].reverse().map(d => (
+              <div key={d.day} title={`${fmt(d.day)} : ${d.visitors} visiteur(s)`}><i style={{ height: `${(Number(d.visitors) / max) * 100}%` }} /></div>
+            ))}
+          </div>
+          <div className="stat-scroll">
+            <table className="stat-table">
+              <thead><tr><th>Jour</th><th>Visiteurs</th><th>Pages vues</th><th>Profils</th><th>Prestataires</th><th>Employeurs</th><th>Offres</th><th>Contacts</th><th>Avis</th></tr></thead>
+              <tbody>{stats.daily.map(d => (
+                <tr key={d.day}><td>{fmt(d.day)}</td><td>{d.visitors}</td><td>{d.views}</td><td>{d.professionals}</td><td>{d.providers}</td><td>{d.employers}</td><td>{d.offers}</td><td>{d.contacts}</td><td>{d.reviews}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <h3 style={{ marginTop: 24 }}>Pages les plus visitées</h3>
+          <table className="stat-table">
+            <thead><tr><th>Page</th><th>Visiteurs</th></tr></thead>
+            <tbody>{stats.top.map(t => <tr key={t.path}><td>{t.path}</td><td>{t.visitors}</td></tr>)}</tbody>
+          </table>
+        </>
+      )}
+    </>
   );
 }

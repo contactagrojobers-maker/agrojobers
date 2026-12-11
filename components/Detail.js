@@ -1,31 +1,40 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { publicClient } from '../lib/publicClient.js';
 
 // Bouton « En savoir plus » + fenêtre de détails.
 // Avec `contact` : la demande est enregistrée (nom + téléphone) avant d'ouvrir WhatsApp.
-export default function Detail({ title, subtitle, image, tag, facts = [], chips = [], text, cta, ctaLabel, contact }) {
+export default function Detail({ title, subtitle, image, tag, facts = [], chips = [], text, cta, ctaLabel, contact, review }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState('info');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [reviews, setReviews] = useState(null);
   const ref = useRef(null);
   useEffect(() => { if (open && ref.current && !ref.current.open) ref.current.showModal(); }, [open]);
+  useEffect(() => {
+    if (!open || !review) return;
+    publicClient().from('public_reviews').select('id, rating, comment, created_at, author_display')
+      .eq('target_kind', review.kind).eq('target_id', review.id).order('created_at', { ascending: false }).limit(20)
+      .then(({ data }) => setReviews(data ?? []));
+  }, [open, review]);
   const onClose = () => { setOpen(false); setStep('info'); setErr(''); };
 
-  async function send(e) {
+  async function send(e, isReview = false) {
     e.preventDefault();
     setBusy(true); setErr('');
     try {
       const fd = new FormData(e.currentTarget);
-      fd.set('kind', 'contact'); fd.set('target_kind', contact.kind); fd.set('target_id', contact.id);
+      if (isReview) { fd.set('kind', 'review'); fd.set('target_kind', review.kind); fd.set('target_id', review.id); }
+      else { fd.set('kind', 'contact'); fd.set('target_kind', contact.kind); fd.set('target_id', contact.id); }
       const res = await fetch('/api/submit', { method: 'POST', body: fd });
       const raw = await res.text();
       let json = null;
       try { json = JSON.parse(raw); } catch { /* non JSON */ }
       if (!json) throw new Error('Le serveur n’a pas répondu correctement. Réessayez.');
       if (!json.ok) throw new Error(json.message);
-      setStep('done');
+      setStep(isReview ? 'reviewed' : 'done');
     } catch (error) { setErr(error.message); }
     setBusy(false);
   }
@@ -44,6 +53,21 @@ export default function Detail({ title, subtitle, image, tag, facts = [], chips 
             {chips.length > 0 && <div className="chips">{chips.map(c => <small key={c}>{c}</small>)}</div>}
             {text && <p className="long">{text}</p>}
 
+            {review && step === 'info' && (
+              <div className="reviews">
+                <b>Avis{reviews?.length ? ` (${reviews.length})` : ''}</b>
+                {reviews && !reviews.length && <p className="muted">Aucun avis pour le moment.</p>}
+                {(reviews ?? []).map(r => (
+                  <div className="review" key={r.id}>
+                    <span className="stars"><span>{'★'.repeat(Math.floor(r.rating))}{r.rating % 1 ? '⯨' : ''}</span> {String(r.rating).replace('.', ',')}</span>
+                    <p>{r.comment}</p>
+                    <small>{r.author_display} · {new Date(r.created_at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</small>
+                  </div>
+                ))}
+                <button type="button" className="btn outline sm" onClick={() => setStep('review')}>Donner un avis</button>
+              </div>
+            )}
+
             {step === 'info' && (contact
               ? <button type="button" className="btn" onClick={() => setStep('form')}>{ctaLabel}</button>
               : <a className="btn" href={cta} target="_blank" rel="noopener">{ctaLabel}</a>)}
@@ -59,6 +83,26 @@ export default function Detail({ title, subtitle, image, tag, facts = [], chips 
                 {err && <div className="msg err">{err}</div>}
               </form>
             )}
+
+            {step === 'review' && (
+              <form className="cform" onSubmit={e => send(e, true)}>
+                <p className="muted" style={{ margin: '0 0 4px' }}>Votre avis est relu par l’équipe avant d’être publié. Votre téléphone sert uniquement à limiter les faux avis : il n’est jamais affiché. Un seul avis par personne.</p>
+                <input className="hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+                <label>Note
+                  <select name="rating" defaultValue="4" required>
+                    {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1].map(n => <option key={n} value={n}>{String(n).replace('.', ',')} / 5</option>)}
+                  </select>
+                </label>
+                <label>Votre nom<input name="author_name" required /></label>
+                <label>Votre téléphone<input name="phone" type="tel" required placeholder="+237 6XX XXX XXX" /></label>
+                <label>E-mail (facultatif)<input name="author_email" type="email" /></label>
+                <label>Votre commentaire (20 caractères minimum)<textarea name="comment" rows="4" minLength="20" maxLength="1000" required placeholder="Comment s’est passée votre expérience ?" /></label>
+                <button className="btn" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer mon avis'}</button>
+                {err && <div className="msg err">{err}</div>}
+              </form>
+            )}
+
+            {step === 'reviewed' && <div className="msg">Merci ! Votre avis a été reçu et sera publié après vérification par l’équipe.</div>}
 
             {step === 'done' && (
               <div className="cform">

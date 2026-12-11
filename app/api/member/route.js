@@ -24,7 +24,7 @@ async function view(db, me) {
   const photoUrl = path ? (await db.storage.from('media').createSignedUrl(path, 3600)).data?.signedUrl ?? null : null;
   let offers = null;
   if (me.kind === 'employer') {
-    const { data } = await db.from('job_offers').select('id, title, status, created_at, city, region, contract_type, deadline')
+    const { data } = await db.from('job_offers').select('id, title, status, created_at, city, region, contract_type, deadline, closed_at, expires_at')
       .eq('employer_id', me.row.id).order('created_at', { ascending: false });
     offers = data ?? [];
   }
@@ -64,6 +64,14 @@ async function handlePost(request) {
   const action = f('action') || 'profile';
 
   if (me.kind === 'employer' && action === 'offer_create') return offerCreate(db, me, f);
+  if (me.kind === 'employer' && ['offer_close', 'offer_extend', 'offer_reopen'].includes(action)) {
+    const in60 = new Date(Date.now() + 60 * 864e5).toISOString();
+    const patch = action === 'offer_close' ? { closed_at: new Date().toISOString() }
+      : action === 'offer_extend' ? { expires_at: in60 } : { closed_at: null, expires_at: in60 };
+    const { error } = await db.from('job_offers').update(patch).eq('id', f('offer_id')).eq('employer_id', me.row.id);
+    if (error) return fail('Action impossible. Réessayez.', 500, error.message);
+    return Response.json(await view(db, me));
+  }
   if (me.kind === 'employer' && action === 'offer_delete') {
     await db.from('job_offers').delete().eq('id', f('offer_id')).eq('employer_id', me.row.id);
     return Response.json(await view(db, me));

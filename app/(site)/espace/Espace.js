@@ -75,8 +75,15 @@ export default function Espace() {
     } catch (error) { setState({ busy: false, msg: error.message, err: true }); }
   }
 
+  async function offerAction(action, id, confirmText) {
+    if (confirmText && !confirm(confirmText)) return;
+    const fd = new FormData();
+    fd.set('action', action); fd.set('offer_id', id);
+    try { setData(await post(fd)); setState({ busy: false, msg: '', err: false }); } catch (error) { setState({ busy: false, msg: error.message, err: true }); }
+  }
+
   async function removeOffer(id) {
-    if (!confirm('Retirer cette offre ?')) return;
+    if (!confirm('Supprimer définitivement cette offre ?')) return;
     const fd = new FormData();
     fd.set('action', 'offer_delete'); fd.set('offer_id', id);
     try { setData(await post(fd)); } catch (error) { setState({ busy: false, msg: error.message, err: true }); }
@@ -138,13 +145,24 @@ export default function Espace() {
           <div className="form-card">
             <b>Mes offres</b>
             {(data.offers ?? []).length === 0 && <p className="muted">Vous n’avez pas encore publié d’offre.</p>}
-            {(data.offers ?? []).map(o => (
-              <div className="offer-row" key={o.id}>
-                <div><b>{o.title}</b><small>{[o.contract_type, o.city || o.region].filter(Boolean).join(' · ')}</small></div>
-                <em className={o.status}>{OFFER_STATUS[o.status] ?? o.status}</em>
-                <button type="button" className="btn outline sm" onClick={() => removeOffer(o.id)}>Retirer</button>
-              </div>
-            ))}
+            {(data.offers ?? []).map(o => {
+              const closed = Boolean(o.closed_at);
+              const expired = !closed && new Date(o.expires_at) <= new Date();
+              const label = closed ? 'Poste pourvu' : expired ? 'Expirée' : (OFFER_STATUS[o.status] ?? o.status);
+              const cls = closed || expired ? 'rejected' : o.status;
+              return (
+                <div className="offer-row" key={o.id}>
+                  <div><b>{o.title}</b><small>{[o.contract_type, o.city || o.region].filter(Boolean).join(' · ')}{!closed && !expired && o.status === 'approved' && o.expires_at ? ` · en ligne jusqu’au ${new Date(o.expires_at).toLocaleDateString('fr-FR')}` : ''}</small></div>
+                  <em className={cls}>{label}</em>
+                  <div className="offer-act">
+                    {!closed && !expired && <button type="button" className="btn outline sm" onClick={() => offerAction('offer_close', o.id, 'Le poste est pourvu ? L’offre sera retirée du site.')}>Poste pourvu</button>}
+                    {!closed && <button type="button" className="btn outline sm" onClick={() => offerAction('offer_extend', o.id)}>Prolonger 60 jours</button>}
+                    {(closed || expired) && <button type="button" className="btn outline sm" onClick={() => offerAction('offer_reopen', o.id)}>Republier</button>}
+                    <button type="button" className="btn outline sm" onClick={() => removeOffer(o.id)}>Supprimer</button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
           <form className="form-card" onSubmit={createOffer}>
             <b>Publier une nouvelle offre</b>

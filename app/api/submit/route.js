@@ -72,6 +72,21 @@ async function handle(request) {
     if (!['professional', 'provider'].includes(f('target_kind')) || !txt(f('target_id'), 40) || !txt(f('requester_name'), 120)) return fail('Demande incomplète.');
     table = 'contact_requests';
     row = { target_kind: f('target_kind'), target_id: f('target_id'), requester_name: txt(f('requester_name'), 120), requester_phone: tel, message: txt(f('message'), 1000) };
+  } else if (kind === 'review') {
+    const tk = f('target_kind'), tid = txt(f('target_id'), 40);
+    const source = { professional: 'professionals', provider: 'providers', employer: 'employers' }[tk];
+    const rating = Number(f('rating'));
+    if (!source || !tid || !txt(f('author_name'), 120)) return fail('Avis incomplet.');
+    if (!(rating >= 1 && rating <= 5 && rating * 2 === Math.round(rating * 2))) return fail('Choisissez une note entre 1 et 5.');
+    const comment = txt(f('comment'), 1000);
+    if (comment.length < 20) return fail('Votre commentaire doit contenir au moins 20 caractères.');
+    const mail = txt(f('author_email'), 120);
+    if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) return fail('Adresse e-mail invalide.');
+    const { data: target } = await serverDb().from(source).select('phone, whatsapp').eq('id', tid).maybeSingle();
+    if (!target) return fail('Profil introuvable.');
+    if (target.phone === tel || target.whatsapp === tel) return fail('Vous ne pouvez pas noter votre propre profil.');
+    table = 'reviews';
+    row = { target_kind: tk, target_id: tid, rating, comment, author_name: txt(f('author_name'), 120), author_phone: tel, author_email: mail || null };
   } else return fail('Type de formulaire inconnu.');
 
   const db = serverDb();
@@ -111,7 +126,9 @@ async function handle(request) {
   }
 
   const { error } = await db.from(table).insert(row);
-  if (error) { await undo(); return fail('Enregistrement impossible. Réessayez dans un instant.', 500, error.message); }
+  if (error) {
+    await undo();
+    if (error.code === '23505' && kind === 'review') return fail('Vous avez déjà donné un avis sur ce profil avec ce numéro.', 409); return fail('Enregistrement impossible. Réessayez dans un instant.', 500, error.message); }
   return Response.json({ ok: true, login: account ? tel : null });
 }
 

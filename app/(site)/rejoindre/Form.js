@@ -67,7 +67,17 @@ export default function Form() {
               <button className="btn" type="button" onClick={() => { navigator.clipboard?.writeText(text); setCopied(true); }}>{copied ? 'Copié ✓' : 'Copier mes informations'}</button>
               <small>Faites aussi une capture d’écran ou notez-les dans un endroit sûr. Elles ne seront pas affichées de nouveau.</small>
             </div>
-            <p>{done.kind === 'offer' ? 'Utilisez « Mon espace » avec ces informations pour publier et gérer vos offres.' : 'Quand votre profil sera validé, vous recevrez un message WhatsApp. Vous utiliserez alors « Mon espace » avec ces informations pour modifier votre profil et votre photo.'}</p>
+            <div className="howto">
+              <b>Comment vous connecter</b>
+              <ol>
+                <li>Gardez votre identifiant (votre numéro) et votre mot de passe : ils servent à vous connecter.</li>
+                <li>L’équipe Agrojobers vérifie {done.kind === 'offer' ? 'votre offre' : 'votre dossier'} puis vous prévient par WhatsApp.</li>
+                <li>Cliquez sur « Mon espace » en haut du site, saisissez votre numéro et votre mot de passe.</li>
+                <li>{done.kind === 'offer' ? 'Publiez de nouvelles offres, et retirez-les dès que le poste est pourvu.' : 'Modifiez vos informations et votre photo quand vous le souhaitez.'}</li>
+              </ol>
+              <small>Vous pouvez déjà vous connecter maintenant pour suivre l’état de votre dossier.</small>
+              <a className="btn" href="/connexion">Aller à la connexion</a>
+            </div>
           </>
         ) : <p>Votre offre sera publiée après vérification par l’équipe Agrojobers.</p>}
         <p><a className="btn outline" href="/">Retour à l’accueil</a></p>
