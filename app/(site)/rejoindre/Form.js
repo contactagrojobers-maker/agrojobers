@@ -108,6 +108,9 @@ export default function Form() {
       {kind === 'offer' && <>
         <Field label="Intitulé du poste" name="title" required />
         <Level name="wanted_level" />
+        <label>Type de contrat<select name="contract_type"><option value="">Non précisé</option><option>CDI</option><option>CDD</option><option>Saisonnier</option><option>Stage</option><option>Prestation</option></select></label>
+        <Field label="Salaire ou fourchette (facultatif)" name="salary" maxLength="80" placeholder="Ex. 80 000 à 120 000 F / mois" />
+        <Field label="Date limite de candidature (facultatif)" name="deadline" type="date" />
         <label>Description<textarea name="description" rows="5" maxLength="3000" required /></label>
         <Field label="Ville" name="city" /><Region />
         <Field label="Nom de l’employeur ou de l’entreprise" name="employer_name" required />

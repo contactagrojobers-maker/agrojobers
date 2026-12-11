@@ -4,6 +4,7 @@ import Detail from './Detail.js';
 const years = n => (n > 0 ? `${n} an${n > 1 ? 's' : ''} d’expérience` : null);
 const place = x => [x.city, x.region].filter(Boolean).join(', ');
 const since = d => (d ? new Date(d).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null);
+const day = d => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : null);
 const domainImage = d => (d ? `/images/metier-${d.slug}.webp` : null);
 
 const Cover = ({ name, src, domain }) => (
@@ -84,8 +85,9 @@ export const OfferCard = ({ o }) => {
         <h3>{o.title}</h3>
         <p className="meta">{[LEVELS[o.wanted_level], o.city || o.region].filter(Boolean).join(' · ')}</p>
         <p className="excerpt">{o.description}</p>
+        <div className="chips">{[o.contract_type, o.salary].filter(Boolean).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={o.title} subtitle="Offre d’emploi" image={domainImage(domain)} tag={domain?.label}
-          facts={[['Niveau recherché', LEVELS[o.wanted_level]], ['Localisation', place(o)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
+          facts={[['Contrat', o.contract_type], ['Niveau recherché', LEVELS[o.wanted_level]], ['Salaire', o.salary], ['Localisation', place(o)], ['Date limite', day(o.deadline)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
           cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel="Postuler via Agrojobers" />
       </div>
     </article>

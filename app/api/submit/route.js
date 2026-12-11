@@ -3,6 +3,8 @@ import { serverDb } from '../../../lib/db.js';
 export const runtime = 'nodejs';
 
 const LEVELS = ['ouvrier', 'technicien', 'ingenieur', 'autre'];
+const CONTRACTS = ['CDI', 'CDD', 'Saisonnier', 'Stage', 'Prestation'];
+const isoDate = v => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null);
 const txt = (v, max) => String(v ?? '').trim().slice(0, max);
 const list = v => txt(v, 300).split(',').map(s => s.trim()).filter(Boolean).slice(0, 12);
 const level = v => (LEVELS.includes(v) ? v : 'autre');
@@ -63,7 +65,8 @@ async function handle(request) {
     if (!txt(f('title'), 160) || !txt(f('description'), 3000) || !txt(f('region'), 80) || !txt(f('employer_name'), 120)) return fail('Veuillez remplir tous les champs obligatoires.');
     table = 'job_offers';
     row = { title: txt(f('title'), 160), wanted_level: level(f('wanted_level')), description: txt(f('description'), 3000),
-      city: txt(f('city'), 80) || null, region: txt(f('region'), 80), employer_name: txt(f('employer_name'), 120), employer_phone: tel };
+      city: txt(f('city'), 80) || null, region: txt(f('region'), 80), employer_name: txt(f('employer_name'), 120), employer_phone: tel,
+      contract_type: CONTRACTS.includes(f('contract_type')) ? f('contract_type') : null, salary: txt(f('salary'), 80) || null, deadline: isoDate(f('deadline')) };
   } else if (kind === 'contact') {
     if (!['professional', 'provider'].includes(f('target_kind')) || !txt(f('target_id'), 40) || !txt(f('requester_name'), 120)) return fail('Demande incomplète.');
     table = 'contact_requests';
