@@ -1,5 +1,0 @@
-/* Review and decision controls for individual administrator dossiers. */
-.request{grid-template-columns:1fr 2fr .6fr auto auto}
-.panel textarea{display:block;width:100%;max-width:760px;margin:10px 0 12px;padding:10px;border:1px solid #d9e4da;border-radius:5px;color:#1d3d2f;font:13px 'DM Sans',Arial,sans-serif;resize:vertical}
-.reject{background:#9b3d2f;margin-left:8px}.reject:hover{background:#7c2b20}
-@media(max-width:850px){.request{grid-template-columns:1fr}}

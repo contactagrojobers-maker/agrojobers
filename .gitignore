@@ -1,6 +1,4 @@
 .env
 .env.local
-.vercel
+.next
 node_modules
-supabase/.temp
-*.log

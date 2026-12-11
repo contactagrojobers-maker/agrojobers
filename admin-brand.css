@@ -1,6 +1,0 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap');
-
-/* Calm, high-contrast administration palette: readable during long work sessions. */
-body{font-family:'DM Sans',Arial,sans-serif;background:#f3f5f1;color:#203b30}
-aside{background:#1f3e31} aside>a.active,aside>a:hover{background:#315b46} aside>p{color:#aac293}
-h1,h2,h3{font-family:'Source Serif 4',Georgia,serif;letter-spacing:-.35px;color:#1d3d2f}.kicker{font-family:Manrope,sans-serif;color:#779443}.stats article,.panels section,.panel{box-shadow:0 8px 24px rgba(25,64,43,.055);border-color:#e1e7df}.stats b{font-family:'Source Serif 4',Georgia,serif}.approve{background:#285842}.approve:hover{background:#173f2d}.whatsapp{background:#214b37}.whatsapp .export{background:#b6d979;color:#203e2f}.user{background:#e3edd5;color:#315b43}aside a{color:inherit;text-decoration:none}aside footer a{color:#dce9df}.whatsapp h2{color:#fff}.whatsapp .kicker{color:#d2e79e}.whatsapp small{color:#edf6e8}
