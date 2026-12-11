@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { publicClient } from '../lib/publicClient.js';
+import Turnstile, { resetTurnstile } from './Turnstile.js';
 
 // Bouton « En savoir plus » + fenêtre de détails.
 // Avec `contact` : la demande est enregistrée (nom + téléphone) avant d'ouvrir WhatsApp.
@@ -40,7 +41,7 @@ export default function Detail({ title, subtitle, image, tag, facts = [], chips 
       if (!json) throw new Error('Le serveur n’a pas répondu correctement. Réessayez.');
       if (!json.ok) throw new Error(json.message);
       setStep(isReview ? 'reviewed' : 'done');
-    } catch (error) { setErr(error.message); }
+    } catch (error) { setErr(error.message); resetTurnstile(); }
     setBusy(false);
   }
 
@@ -91,6 +92,7 @@ export default function Detail({ title, subtitle, image, tag, facts = [], chips 
                 <label>Votre nom<input name="requester_name" required /></label>
                 <label>Votre téléphone<input name="phone" type="tel" required placeholder="+237 6XX XXX XXX" /></label>
                 <label>Message (facultatif)<textarea name="message" rows="3" maxLength="1000" placeholder="Poste à pourvoir, lieu, date de début…" /></label>
+                <Turnstile />
                 <button className="btn" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer ma demande'}</button>
                 {err && <div className="msg err">{err}</div>}
               </form>
@@ -109,6 +111,7 @@ export default function Detail({ title, subtitle, image, tag, facts = [], chips 
                 <label>Votre téléphone<input name="phone" type="tel" required placeholder="+237 6XX XXX XXX" /></label>
                 <label>E-mail (facultatif)<input name="author_email" type="email" /></label>
                 <label>Votre commentaire (20 caractères minimum)<textarea name="comment" rows="4" minLength="20" maxLength="1000" required placeholder="Comment s’est passée votre expérience ?" /></label>
+                <Turnstile />
                 <button className="btn" disabled={busy}>{busy ? 'Envoi…' : 'Envoyer mon avis'}</button>
                 {err && <div className="msg err">{err}</div>}
               </form>

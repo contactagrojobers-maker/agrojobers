@@ -1,9 +1,8 @@
 'use client';
 import { useState } from 'react';
-import Script from 'next/script';
+import Turnstile, { resetTurnstile } from '../../../components/Turnstile.js';
 import { compress } from '../../../lib/compress.js';
 
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 const REGIONS = ['Adamaoua', 'Centre', 'Est', 'Extrême-Nord', 'Littoral', 'Nord', 'Nord-Ouest', 'Ouest', 'Sud', 'Sud-Ouest'];
 const Field = ({ label, name, ...p }) => <label>{label}<input name={name} {...p} /></label>;
 const Region = () => <label>Région<select name="region" required>{REGIONS.map(r => <option key={r}>{r}</option>)}</select></label>;
@@ -35,6 +34,7 @@ export default function Form() {
       setDone({ kind, login: json.login, password });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
+      resetTurnstile();
       setState({ busy: false, msg: error.message || 'Une erreur est survenue.', detail: error.detail || '' });
       return;
     }
@@ -77,7 +77,6 @@ export default function Form() {
 
   return (
     <form onSubmit={submit} className="form-card">
-      {SITE_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
       <label>Je suis
         <select value={kind} onChange={e => setKind(e.target.value)}>
           <option value="professional">Un professionnel (personne)</option>
@@ -119,7 +118,7 @@ export default function Form() {
       <Field label="Téléphone (ce sera votre identifiant)" name="phone" type="tel" required placeholder="+237 6XX XXX XXX" />
       {member && <Field label="WhatsApp (facultatif)" name="whatsapp" type="tel" placeholder="+237 6XX XXX XXX" />}
       {<Field label="Choisissez un mot de passe (8 caractères minimum)" name="password" type="text" minLength="8" required autoComplete="off" placeholder="Notez-le : il vous servira à vous connecter" />}
-      {SITE_KEY && <div className="cf-turnstile" data-sitekey={SITE_KEY} />}
+      <Turnstile />
       <button className="btn" disabled={state.busy}>{state.busy ? 'Envoi en cours…' : 'Envoyer mon dossier'}</button>
       {state.msg && <div className="msg err">{state.msg}{state.detail && <small style={{ display: 'block', marginTop: 6, opacity: .75 }}>Détail technique : {state.detail}</small>}</div>}
     </form>
