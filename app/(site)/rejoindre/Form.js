@@ -56,10 +56,10 @@ export default function Form() {
     return (
       <div className="done">
         <div className="done-ico">✓</div>
-        <h2>{done.login ? 'Inscription enregistrée !' : 'Offre transmise !'}</h2>
+        <h2>{done.kind === 'offer' ? 'Offre transmise !' : 'Inscription enregistrée !'}</h2>
         {done.login ? (
           <>
-            <p>Votre dossier est en attente de validation par l’équipe Agrojobers. Une fois validé, il sera visible sur le site.</p>
+            <p>{done.kind === 'offer' ? 'Votre offre sera publiée après vérification par l’équipe Agrojobers. Votre compte employeur est créé : pour vos prochaines offres, il suffira de vous connecter.' : 'Votre dossier est en attente de validation par l’équipe Agrojobers. Une fois validé, il sera visible sur le site.'}</p>
             <div className="creds">
               <b>Sauvegardez précieusement vos informations de connexion</b>
               <p>Identifiant : <code>{done.login}</code></p>
@@ -67,7 +67,7 @@ export default function Form() {
               <button className="btn" type="button" onClick={() => { navigator.clipboard?.writeText(text); setCopied(true); }}>{copied ? 'Copié ✓' : 'Copier mes informations'}</button>
               <small>Faites aussi une capture d’écran ou notez-les dans un endroit sûr. Elles ne seront pas affichées de nouveau.</small>
             </div>
-            <p>Quand votre profil sera validé, vous recevrez un message WhatsApp. Vous utiliserez alors ces informations pour vous connecter et ajouter vos réalisations, photos et diplômes.</p>
+            <p>{done.kind === 'offer' ? 'Utilisez « Mon espace » avec ces informations pour publier et gérer vos offres.' : 'Quand votre profil sera validé, vous recevrez un message WhatsApp. Vous utiliserez alors « Mon espace » avec ces informations pour modifier votre profil et votre photo.'}</p>
           </>
         ) : <p>Votre offre sera publiée après vérification par l’équipe Agrojobers.</p>}
         <p><a className="btn outline" href="/">Retour à l’accueil</a></p>
@@ -116,9 +116,9 @@ export default function Form() {
         <Field label="Nom de l’employeur ou de l’entreprise" name="employer_name" required />
       </>}
 
-      <Field label={member ? 'Téléphone (ce sera votre identifiant)' : 'Téléphone'} name="phone" type="tel" required placeholder="+237 6XX XXX XXX" />
+      <Field label="Téléphone (ce sera votre identifiant)" name="phone" type="tel" required placeholder="+237 6XX XXX XXX" />
       {member && <Field label="WhatsApp (facultatif)" name="whatsapp" type="tel" placeholder="+237 6XX XXX XXX" />}
-      {member && <Field label="Choisissez un mot de passe (8 caractères minimum)" name="password" type="text" minLength="8" required autoComplete="off" placeholder="Notez-le : il vous servira à vous connecter" />}
+      {<Field label="Choisissez un mot de passe (8 caractères minimum)" name="password" type="text" minLength="8" required autoComplete="off" placeholder="Notez-le : il vous servira à vous connecter" />}
       {SITE_KEY && <div className="cf-turnstile" data-sitekey={SITE_KEY} />}
       <button className="btn" disabled={state.busy}>{state.busy ? 'Envoi en cours…' : 'Envoyer mon dossier'}</button>
       {state.msg && <div className="msg err">{state.msg}{state.detail && <small style={{ display: 'block', marginTop: 6, opacity: .75 }}>Détail technique : {state.detail}</small>}</div>}

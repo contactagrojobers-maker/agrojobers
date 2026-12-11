@@ -1,9 +1,9 @@
 import { serverDb } from '../../../lib/db.js';
-import { txt, list, level, phone } from '../../../lib/validate.js';
+import { txt, list, level, phone, contract, isoDate } from '../../../lib/validate.js';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400, detail) => Response.json({ ok: false, message, detail }, { status });
-const SOURCES = [['professional', 'professionals', 'photo_path'], ['provider', 'providers', 'logo_path']];
+const SOURCES = [['professional', 'professionals', 'photo_path'], ['provider', 'providers', 'logo_path'], ['employer', 'employers', 'logo_path']];
 
 // Identifie le membre à partir de son jeton de connexion, puis retrouve son profil.
 async function whoami(request, db) {
@@ -21,9 +21,14 @@ async function whoami(request, db) {
 async function view(db, me) {
   const { admin_note, ...profile } = me.row;
   const path = profile[me.media];
-  let photoUrl = null;
-  if (path) photoUrl = (await db.storage.from('media').createSignedUrl(path, 3600)).data?.signedUrl ?? null;
-  return { ok: true, kind: me.kind, profile, photoUrl };
+  const photoUrl = path ? (await db.storage.from('media').createSignedUrl(path, 3600)).data?.signedUrl ?? null : null;
+  let offers = null;
+  if (me.kind === 'employer') {
+    const { data } = await db.from('job_offers').select('id, title, status, created_at, city, region, contract_type, deadline')
+      .eq('employer_id', me.row.id).order('created_at', { ascending: false });
+    offers = data ?? [];
+  }
+  return { ok: true, kind: me.kind, profile, photoUrl, offers };
 }
 
 async function handleGet(request) {
@@ -31,6 +36,19 @@ async function handleGet(request) {
   const me = await whoami(request, db);
   if (!me) return fail('Session expirée. Reconnectez-vous.', 401);
   if (me.none) return fail('Aucun profil n’est lié à ce compte.', 404);
+  return Response.json(await view(db, me));
+}
+
+async function offerCreate(db, me, f) {
+  if (!txt(f('title'), 160) || !txt(f('description'), 3000) || !txt(f('region'), 80)) return fail('Veuillez remplir le poste, la région et la description.');
+  const { error } = await db.from('job_offers').insert({
+    employer_id: me.row.id, employer_name: me.row.name, employer_phone: me.row.phone,
+    title: txt(f('title'), 160), wanted_level: level(f('wanted_level')), description: txt(f('description'), 3000),
+    city: txt(f('city'), 80) || null, region: txt(f('region'), 80), contract_type: contract(f('contract_type')),
+    salary: txt(f('salary'), 80) || null, deadline: isoDate(f('deadline')),
+    status: me.row.trusted ? 'approved' : 'pending',
+  });
+  if (error) return fail('Publication impossible. Réessayez dans un instant.', 500, error.message);
   return Response.json(await view(db, me));
 }
 
@@ -43,6 +61,14 @@ async function handlePost(request) {
   let form;
   try { form = await request.formData(); } catch { return fail('Requête invalide.'); }
   const f = k => form.get(k);
+  const action = f('action') || 'profile';
+
+  if (me.kind === 'employer' && action === 'offer_create') return offerCreate(db, me, f);
+  if (me.kind === 'employer' && action === 'offer_delete') {
+    await db.from('job_offers').delete().eq('id', f('offer_id')).eq('employer_id', me.row.id);
+    return Response.json(await view(db, me));
+  }
+
   const wa = f('whatsapp') ? phone(f('whatsapp')) : null;
   if (f('whatsapp') && !wa) return fail('Numéro WhatsApp invalide.');
 
@@ -52,10 +78,13 @@ async function handlePost(request) {
     update = { full_name: txt(f('full_name'), 120), job_title: txt(f('job_title'), 120), level: level(f('level')), skills: list(f('skills')),
       city: txt(f('city'), 80), region: txt(f('region'), 80), experience_years: Math.min(60, Math.max(0, parseInt(f('experience_years')) || 0)),
       bio: txt(f('bio'), 1500), whatsapp: wa };
-  } else {
+  } else if (me.kind === 'provider') {
     if (!txt(f('company_name'), 160) || !txt(f('contact_name'), 120) || !txt(f('city'), 80) || !txt(f('region'), 80)) return fail('Veuillez remplir tous les champs obligatoires.');
     update = { company_name: txt(f('company_name'), 160), services: list(f('services')), city: txt(f('city'), 80), region: txt(f('region'), 80),
       description: txt(f('description'), 2000), contact_name: txt(f('contact_name'), 120), whatsapp: wa };
+  } else {
+    if (!txt(f('name'), 160) || !txt(f('region'), 80)) return fail('Veuillez remplir le nom et la région.');
+    update = { name: txt(f('name'), 160), city: txt(f('city'), 80) || null, region: txt(f('region'), 80), whatsapp: wa };
   }
 
   const file = f('photo');

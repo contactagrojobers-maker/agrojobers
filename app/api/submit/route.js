@@ -42,8 +42,9 @@ async function handle(request) {
   if (f('whatsapp') && !wa) return fail('Numéro WhatsApp invalide.');
 
   const member = kind === 'professional' || kind === 'provider';
+  const account = member || kind === 'offer'; // les employeurs ont aussi un compte
   const password = String(f('password') ?? '');
-  if (member && (password.length < 8 || password.length > 72)) return fail('Le mot de passe doit contenir au moins 8 caractères.');
+  if (account && (password.length < 8 || password.length > 72)) return fail('Le mot de passe doit contenir au moins 8 caractères.');
 
   const file = f('photo');
   const hasFile = file && typeof file === 'object' && file.size > 0;
@@ -74,23 +75,24 @@ async function handle(request) {
   } else return fail('Type de formulaire inconnu.');
 
   const db = serverDb();
-  let userId = null, mediaPath = null;
+  let userId = null, mediaPath = null, employerId = null;
   const undo = async () => {
+    if (employerId) await db.from('employers').delete().eq('id', employerId);
     if (userId) await db.auth.admin.deleteUser(userId);
     if (mediaPath) await db.storage.from('media').remove([mediaPath]);
   };
 
-  if (member) {
+  if (account) {
     // Compte de connexion : l'identifiant est le numéro de téléphone (aucun e-mail envoyé).
     const { data, error } = await db.auth.admin.createUser({
       email: `m${tel.replace(/\D/g, '')}@${AUTH_DOMAIN}`, password, email_confirm: true,
     });
     if (error) {
       const taken = /already|registered|exists/i.test(error.message);
-      return fail(taken ? 'Ce numéro est déjà inscrit. Utilisez un autre numéro.' : 'Création du compte impossible. Réessayez.', taken ? 409 : 500, error.message);
+      return fail(taken ? 'Ce numéro est déjà inscrit. Connectez-vous via « Mon espace » pour modifier votre profil ou publier une offre.' : 'Création du compte impossible. Réessayez.', taken ? 409 : 500, error.message);
     }
     userId = data.user.id;
-    row.user_id = userId;
+    if (member) row.user_id = userId;
   }
 
   if (hasFile && mediaColumn) {
@@ -100,9 +102,17 @@ async function handle(request) {
     row[mediaColumn] = mediaPath;
   }
 
+  if (kind === 'offer') {
+    const { data: emp, error: empError } = await db.from('employers')
+      .insert({ user_id: userId, name: row.employer_name, phone: tel, city: row.city, region: row.region }).select('id').single();
+    if (empError) { await undo(); return fail('Enregistrement impossible. Réessayez dans un instant.', 500, empError.message); }
+    employerId = emp.id;
+    row.employer_id = emp.id;
+  }
+
   const { error } = await db.from(table).insert(row);
   if (error) { await undo(); return fail('Enregistrement impossible. Réessayez dans un instant.', 500, error.message); }
-  return Response.json({ ok: true, login: member ? tel : null });
+  return Response.json({ ok: true, login: account ? tel : null });
 }
 
 export async function POST(request) {

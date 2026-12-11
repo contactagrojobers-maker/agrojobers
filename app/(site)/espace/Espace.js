@@ -9,6 +9,7 @@ const STATUS = {
   approved: ['Profil publié', 'Votre profil est visible sur le site. Vos modifications apparaissent en une minute environ.'],
   rejected: ['Profil non retenu', 'Contactez l’équipe Agrojobers sur WhatsApp pour en savoir plus.'],
 };
+const OFFER_STATUS = { pending: 'En attente', approved: 'Publiée', rejected: 'Refusée' };
 const F = ({ label, name, value, ...p }) => <label>{label}<input name={name} defaultValue={value ?? ''} {...p} /></label>;
 const Region = ({ value }) => <label>Région<select name="region" defaultValue={value} required>{REGIONS.map(r => <option key={r}>{r}</option>)}</select></label>;
 
@@ -53,6 +54,34 @@ export default function Espace() {
     }
   }
 
+  async function post(fd) {
+    const res = await fetch('/api/member', { method: 'POST', headers: { Authorization: `Bearer ${await token()}` }, body: fd });
+    const json = await parse(res);
+    if (!json) throw new Error('Le serveur n’a pas répondu correctement (erreur ' + res.status + ').');
+    if (!json.ok) throw new Error(json.message + (json.detail ? ` (${json.detail})` : ''));
+    return json;
+  }
+
+  async function createOffer(e) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setState({ busy: true, msg: '', err: false });
+    try {
+      const fd = new FormData(form);
+      fd.set('action', 'offer_create');
+      setData(await post(fd));
+      form.reset();
+      setState({ busy: false, msg: 'Offre envoyée ✓', err: false });
+    } catch (error) { setState({ busy: false, msg: error.message, err: true }); }
+  }
+
+  async function removeOffer(id) {
+    if (!confirm('Retirer cette offre ?')) return;
+    const fd = new FormData();
+    fd.set('action', 'offer_delete'); fd.set('offer_id', id);
+    try { setData(await post(fd)); } catch (error) { setState({ busy: false, msg: error.message, err: true }); }
+  }
+
   async function changePassword(e) {
     e.preventDefault();
     if (pw.length < 8) return setState({ busy: false, msg: 'Le mot de passe doit contenir au moins 8 caractères.', err: true });
@@ -67,10 +96,12 @@ export default function Espace() {
   const p = data.profile;
   const [label, hint] = STATUS[p.status] ?? STATUS.pending;
   const isPro = data.kind === 'professional';
+  const isEmployer = data.kind === 'employer';
+  const statusText = isEmployer ? ['Compte employeur actif', p.trusted ? 'Employeur de confiance : vos offres sont publiées immédiatement.' : 'Vos offres sont publiées après validation par l’équipe Agrojobers.'] : null;
 
   return (
     <div className="espace">
-      <div className={`status ${p.status}`}><b>{label}</b><span>{hint}</span></div>
+      <div className={`status ${isEmployer ? 'approved' : p.status}`}><b>{statusText ? statusText[0] : label}</b><span>{statusText ? statusText[1] : hint}</span></div>
 
       <form className="form-card" onSubmit={save} key={p.updated_at}>
         <div className="cur-photo">
@@ -78,7 +109,10 @@ export default function Espace() {
         </div>
         <label>{isPro ? 'Changer ma photo' : 'Changer mon logo'}<input name="photo" type="file" accept="image/*" /></label>
 
-        {isPro ? <>
+        {isEmployer ? <>
+          <F label="Nom de l’employeur ou de l’entreprise" name="name" value={p.name} required />
+          <F label="Ville" name="city" value={p.city} /><Region value={p.region} />
+        </> : isPro ? <>
           <F label="Nom complet" name="full_name" value={p.full_name} required />
           <F label="Métier" name="job_title" value={p.job_title} required />
           <label>Niveau<select name="level" defaultValue={p.level}><option value="ouvrier">Ouvrier</option><option value="technicien">Technicien</option><option value="ingenieur">Ingénieur</option><option value="autre">Autre</option></select></label>
@@ -98,6 +132,33 @@ export default function Espace() {
         <button className="btn" disabled={state.busy}>{state.busy ? 'Enregistrement…' : 'Enregistrer mes modifications'}</button>
         {state.msg && <div className={`msg ${state.err ? 'err' : ''}`}>{state.msg}</div>}
       </form>
+
+      {isEmployer && (
+        <>
+          <div className="form-card">
+            <b>Mes offres</b>
+            {(data.offers ?? []).length === 0 && <p className="muted">Vous n’avez pas encore publié d’offre.</p>}
+            {(data.offers ?? []).map(o => (
+              <div className="offer-row" key={o.id}>
+                <div><b>{o.title}</b><small>{[o.contract_type, o.city || o.region].filter(Boolean).join(' · ')}</small></div>
+                <em className={o.status}>{OFFER_STATUS[o.status] ?? o.status}</em>
+                <button type="button" className="btn outline sm" onClick={() => removeOffer(o.id)}>Retirer</button>
+              </div>
+            ))}
+          </div>
+          <form className="form-card" onSubmit={createOffer}>
+            <b>Publier une nouvelle offre</b>
+            <F label="Intitulé du poste" name="title" required />
+            <label>Niveau<select name="wanted_level"><option value="ouvrier">Ouvrier</option><option value="technicien">Technicien</option><option value="ingenieur">Ingénieur</option><option value="autre">Autre</option></select></label>
+            <label>Type de contrat<select name="contract_type"><option value="">Non précisé</option><option>CDI</option><option>CDD</option><option>Saisonnier</option><option>Stage</option><option>Prestation</option></select></label>
+            <F label="Salaire ou fourchette (facultatif)" name="salary" maxLength="80" />
+            <F label="Date limite (facultatif)" name="deadline" type="date" />
+            <F label="Ville" name="city" /><Region value={p.region} />
+            <label>Description<textarea name="description" rows="5" maxLength="3000" required /></label>
+            <button className="btn" disabled={state.busy}>Publier l’offre</button>
+          </form>
+        </>
+      )}
 
       <form className="form-card" onSubmit={changePassword}>
         <b>Changer mon mot de passe</b>

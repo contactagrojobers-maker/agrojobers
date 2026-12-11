@@ -21,8 +21,9 @@ export default async function Home() {
       <section className="page-hero">
         <div>
           <p className="eyebrow">Le talent agricole, au bon endroit</p>
-          <h1>Trouvez rapidement un ouvrier, technicien, ingénieur ou prestataire agricole.</h1>
-          <p>Agrojobers relie les employeurs aux professionnels et entreprises qualifiés pour faire avancer chaque projet agricole au Cameroun.</p>
+          <h1>Trouvez facilement votre professionnel agricole avec Agrojobers.</h1>
+          <p>Ouvriers, techniciens, ingénieurs agronomes et entreprises prestataires : Agrojobers relie les employeurs aux bons profils partout au Cameroun.</p>
+          <ul className="roles"><li>Ouvrier</li><li>Technicien</li><li>Ingénieur agro</li><li>Entreprise prestataire</li></ul>
           <p className="cta"><a className="btn" href="/professionnels">Trouver un profil →</a> <a className="btn outline" href="/rejoindre">Publier une offre</a></p>
         </div>
         <div className="illustration"><img src="/images/accueil-hero.webp" alt="Professionnelle agricole camerounaise" /></div>

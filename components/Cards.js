@@ -51,7 +51,7 @@ export const ProCard = ({ p }) => {
         <Detail title={p.full_name} subtitle={p.job_title} image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
           facts={[['Niveau', LEVELS[p.level]], ['Expérience', years(p.experience_years)], ['Localisation', place(p)], ['Membre depuis', since(p.created_at)]].filter(([, v]) => v)}
           chips={skills} text={p.bio}
-          cta={wa(`Bonjour Agrojobers, je souhaite contacter le professionnel « ${p.full_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" />
+          cta={wa(`Bonjour Agrojobers, je souhaite contacter le professionnel « ${p.full_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'professional', id: p.id }} />
       </div>
     </article>
   );
@@ -70,7 +70,7 @@ export const ProviderCard = ({ p }) => {
         <div className="chips">{services.slice(0, 3).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={p.company_name} subtitle="Entreprise prestataire" image={p.photo || domainImage(domain)} tag={p.photo ? null : domain?.label}
           facts={[['Localisation', place(p)], ['Membre depuis', since(p.created_at)]].filter(([, v]) => v)} chips={services} text={p.description}
-          cta={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" />
+          cta={wa(`Bonjour Agrojobers, je souhaite contacter l’entreprise « ${p.company_name} » (réf. ${p.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'provider', id: p.id }} />
       </div>
     </article>
   );
@@ -83,11 +83,11 @@ export const OfferCard = ({ o }) => {
       <Cover name={o.title} domain={domain} />
       <div>
         <h3>{o.title}</h3>
-        <p className="meta">{[LEVELS[o.wanted_level], o.city || o.region].filter(Boolean).join(' · ')}</p>
+        <p className="meta">{[o.employer_name, LEVELS[o.wanted_level], o.city || o.region].filter(Boolean).join(' · ')}</p>
         <p className="excerpt">{o.description}</p>
         <div className="chips">{[o.contract_type, o.salary].filter(Boolean).map(s => <small key={s}>{s}</small>)}</div>
         <Detail title={o.title} subtitle="Offre d’emploi" image={domainImage(domain)} tag={domain?.label}
-          facts={[['Contrat', o.contract_type], ['Niveau recherché', LEVELS[o.wanted_level]], ['Salaire', o.salary], ['Localisation', place(o)], ['Date limite', day(o.deadline)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
+          facts={[['Employeur', o.employer_name], ['Contrat', o.contract_type], ['Niveau recherché', LEVELS[o.wanted_level]], ['Salaire', o.salary], ['Localisation', place(o)], ['Date limite', day(o.deadline)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
           cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel="Postuler via Agrojobers" />
       </div>
     </article>
