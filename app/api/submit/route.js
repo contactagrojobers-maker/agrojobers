@@ -101,7 +101,7 @@ async function handle(request) {
   }
 
   const { error } = await db.from(table).insert(row);
-  if (error) { await undo(); return fail('Enregistrement impossible. Réessayez dans un instant.', 500); }
+  if (error) { await undo(); return fail('Enregistrement impossible. Réessayez dans un instant.', 500, error.message); }
   return Response.json({ ok: true, login: member ? tel : null });
 }
 

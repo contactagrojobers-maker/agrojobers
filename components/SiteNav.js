@@ -13,6 +13,7 @@ export default function SiteNav() {
         <a href="/offres">Voir les offres</a>
       </nav>
       <div className="actions" onClick={close}>
+        <a href="/connexion">Mon espace</a>
         <a className="btn" href="/rejoindre">S’inscrire / publier une offre</a>
       </div>
       <button className="menu" aria-label="Menu" onClick={() => setOpen(!open)}>☰</button>

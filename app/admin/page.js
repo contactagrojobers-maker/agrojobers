@@ -16,6 +16,7 @@ export default function Admin() {
   const [rows, setRows] = useState([]);
   const [counts, setCounts] = useState({});
   const [msg, setMsg] = useState('');
+  const [thumbs, setThumbs] = useState({});
 
   useEffect(() => { db.auth.getSession().then(({ data }) => setSession(data.session)); }, [db]);
 
@@ -23,7 +24,13 @@ export default function Admin() {
     const { data, error } = await db.from(table).select('*').order('created_at', { ascending: false }).limit(200);
     if (error) return setMsg('Accès refusé ou erreur : ' + error.message);
     setMsg('');
-    setRows((data ?? []).sort((a, b) => Number(b.status === WAITING[table]) - Number(a.status === WAITING[table])));
+    const sorted = (data ?? []).sort((a, b) => Number(b.status === WAITING[table]) - Number(a.status === WAITING[table]));
+    setRows(sorted);
+    const paths = sorted.map(r => r.photo_path || r.logo_path).filter(Boolean);
+    if (paths.length) {
+      const { data: urls } = await db.storage.from('media').createSignedUrls(paths, 600);
+      setThumbs(Object.fromEntries((urls ?? []).map(u => [u.path, u.signedUrl])));
+    } else setThumbs({});
     const next = {};
     for (const t of Object.keys(TABLES)) {
       const { count } = await db.from(t).select('*', { count: 'exact', head: true }).eq('status', WAITING[t]);
@@ -66,7 +73,7 @@ export default function Admin() {
     const name = r.full_name || r.company_name || r.requester_name || r.employer_name || '';
     const text = table === 'job_offers' ? `Bonjour ${name}, votre offre « ${r.title} » est maintenant publiée sur Agrojobers (${SITE}).`
       : isRequest ? `Bonjour ${name}, c’est l’équipe Agrojobers au sujet de votre demande de contact.`
-      : `Bonjour ${name}, votre profil est validé sur Agrojobers et visible par les employeurs (${SITE}). Vous pourrez vous connecter avec votre numéro de téléphone et le mot de passe choisi à l’inscription pour ajouter vos réalisations, photos et diplômes.`;
+      : `Bonjour ${name}, votre profil est validé sur Agrojobers et visible par les employeurs (${SITE}). Connectez-vous sur ${SITE}/connexion avec votre numéro de téléphone et le mot de passe choisi à l’inscription pour modifier votre profil et votre photo.`;
     return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
   };
   return (
@@ -90,7 +97,7 @@ export default function Admin() {
         {!rows.length && !msg && <p className="muted">Rien à afficher pour le moment.</p>}
         {rows.map(r => (
           <div className="adm-row" key={r.id}>
-            <div className="top-line"><b>{r.full_name || r.company_name || r.title || r.requester_name}</b><em className={r.status}>{r.status}</em>{r.is_demo && <em>exemple</em>}</div>
+            <div className="top-line">{thumbs[r.photo_path || r.logo_path] && <img className="adm-thumb" src={thumbs[r.photo_path || r.logo_path]} alt="" />}<b>{r.full_name || r.company_name || r.title || r.requester_name}</b><em className={r.status}>{r.status}</em>{r.is_demo && <em>exemple</em>}</div>
             {Object.entries(r).filter(([k, v]) => v !== null && v !== '' && !HIDDEN.includes(k)).map(([k, v]) => <small key={k}><b>{k}</b> : {Array.isArray(v) ? v.join(', ') : String(v)}</small>)}
             <div className="act">
               {isRequest

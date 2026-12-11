@@ -1,0 +1,110 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { memberDb } from '../../../lib/memberClient.js';
+import { compress } from '../../../lib/compress.js';
+
+const REGIONS = ['Adamaoua', 'Centre', 'Est', 'Extrême-Nord', 'Littoral', 'Nord', 'Nord-Ouest', 'Ouest', 'Sud', 'Sud-Ouest'];
+const STATUS = {
+  pending: ['En attente de validation', 'Votre profil sera visible sur le site après validation par l’équipe Agrojobers.'],
+  approved: ['Profil publié', 'Votre profil est visible sur le site. Vos modifications apparaissent en une minute environ.'],
+  rejected: ['Profil non retenu', 'Contactez l’équipe Agrojobers sur WhatsApp pour en savoir plus.'],
+};
+const F = ({ label, name, value, ...p }) => <label>{label}<input name={name} defaultValue={value ?? ''} {...p} /></label>;
+const Region = ({ value }) => <label>Région<select name="region" defaultValue={value} required>{REGIONS.map(r => <option key={r}>{r}</option>)}</select></label>;
+
+export default function Espace() {
+  const db = memberDb();
+  const [data, setData] = useState(null);
+  const [state, setState] = useState({ busy: false, msg: '', err: false });
+  const [pw, setPw] = useState('');
+
+  const token = useCallback(async () => (await db.auth.getSession()).data.session?.access_token, [db]);
+
+  const parse = async res => {
+    const raw = await res.text();
+    try { return JSON.parse(raw); } catch { return null; }
+  };
+
+  const load = useCallback(async () => {
+    const t = await token();
+    if (!t) { window.location.href = '/connexion'; return; }
+    const res = await fetch('/api/member', { headers: { Authorization: `Bearer ${t}` } });
+    if (res.status === 401) { await db.auth.signOut(); window.location.href = '/connexion'; return; }
+    const json = await parse(res);
+    setData(json?.ok ? json : { error: json?.message || 'Impossible de charger votre profil.' });
+  }, [db, token]);
+  useEffect(() => { load(); }, [load]);
+
+  async function save(e) {
+    e.preventDefault();
+    setState({ busy: true, msg: '', err: false });
+    try {
+      const fd = new FormData(e.currentTarget);
+      const photo = await compress(fd.get('photo'));
+      photo ? fd.set('photo', photo, 'photo.webp') : fd.delete('photo');
+      const res = await fetch('/api/member', { method: 'POST', headers: { Authorization: `Bearer ${await token()}` }, body: fd });
+      const json = await parse(res);
+      if (!json) throw new Error('Le serveur n’a pas répondu correctement (erreur ' + res.status + ').');
+      if (!json.ok) throw new Error(json.message + (json.detail ? ` (${json.detail})` : ''));
+      setData(json);
+      setState({ busy: false, msg: 'Modifications enregistrées ✓', err: false });
+    } catch (error) {
+      setState({ busy: false, msg: error.message, err: true });
+    }
+  }
+
+  async function changePassword(e) {
+    e.preventDefault();
+    if (pw.length < 8) return setState({ busy: false, msg: 'Le mot de passe doit contenir au moins 8 caractères.', err: true });
+    const { error } = await db.auth.updateUser({ password: pw });
+    setState(error ? { busy: false, msg: 'Changement impossible. Reconnectez-vous puis réessayez.', err: true } : { busy: false, msg: 'Mot de passe modifié ✓ Notez-le bien.', err: false });
+    if (!error) setPw('');
+  }
+
+  if (!data) return <p className="muted">Chargement…</p>;
+  if (data.error) return <div className="msg err">{data.error} <a href="/connexion">Se reconnecter</a></div>;
+
+  const p = data.profile;
+  const [label, hint] = STATUS[p.status] ?? STATUS.pending;
+  const isPro = data.kind === 'professional';
+
+  return (
+    <div className="espace">
+      <div className={`status ${p.status}`}><b>{label}</b><span>{hint}</span></div>
+
+      <form className="form-card" onSubmit={save} key={p.updated_at}>
+        <div className="cur-photo">
+          {data.photoUrl ? <img src={data.photoUrl} alt="" /> : <span>{isPro ? 'Aucune photo' : 'Aucun logo'}</span>}
+        </div>
+        <label>{isPro ? 'Changer ma photo' : 'Changer mon logo'}<input name="photo" type="file" accept="image/*" /></label>
+
+        {isPro ? <>
+          <F label="Nom complet" name="full_name" value={p.full_name} required />
+          <F label="Métier" name="job_title" value={p.job_title} required />
+          <label>Niveau<select name="level" defaultValue={p.level}><option value="ouvrier">Ouvrier</option><option value="technicien">Technicien</option><option value="ingenieur">Ingénieur</option><option value="autre">Autre</option></select></label>
+          <F label="Compétences (séparées par des virgules)" name="skills" value={(p.skills ?? []).join(', ')} />
+          <F label="Années d’expérience" name="experience_years" type="number" min="0" max="60" value={p.experience_years} />
+          <F label="Ville" name="city" value={p.city} required /><Region value={p.region} />
+          <label>Présentation<textarea name="bio" rows="5" maxLength="1500" defaultValue={p.bio ?? ''} /></label>
+        </> : <>
+          <F label="Nom de l’entreprise" name="company_name" value={p.company_name} required />
+          <F label="Personne à contacter" name="contact_name" value={p.contact_name} required />
+          <F label="Services proposés (séparés par des virgules)" name="services" value={(p.services ?? []).join(', ')} />
+          <F label="Ville" name="city" value={p.city} required /><Region value={p.region} />
+          <label>Description<textarea name="description" rows="5" maxLength="2000" defaultValue={p.description ?? ''} /></label>
+        </>}
+        <F label="WhatsApp (facultatif)" name="whatsapp" type="tel" value={p.whatsapp} placeholder="+237 6XX XXX XXX" />
+        <p className="muted" style={{ fontSize: 13 }}>Identifiant de connexion : <b>{p.phone}</b> (non modifiable).</p>
+        <button className="btn" disabled={state.busy}>{state.busy ? 'Enregistrement…' : 'Enregistrer mes modifications'}</button>
+        {state.msg && <div className={`msg ${state.err ? 'err' : ''}`}>{state.msg}</div>}
+      </form>
+
+      <form className="form-card" onSubmit={changePassword}>
+        <b>Changer mon mot de passe</b>
+        <label>Nouveau mot de passe (8 caractères minimum)<input type="text" value={pw} onChange={e => setPw(e.target.value)} autoComplete="off" /></label>
+        <button className="btn outline">Modifier le mot de passe</button>
+      </form>
+      <p><button className="btn outline" onClick={async () => { await db.auth.signOut(); window.location.href = '/'; }}>Se déconnecter</button></p>
+    </div>
+  );
+}
