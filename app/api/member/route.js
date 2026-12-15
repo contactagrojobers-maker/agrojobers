@@ -14,12 +14,34 @@ async function whoami(request, db) {
   if (error || !data?.user) return null;
   for (const [kind, table, media] of SOURCES) {
     const { data: row } = await db.from(table).select('*').eq('user_id', data.user.id).maybeSingle();
-    if (row) return { kind, table, media, row };
+    if (row) return { kind, table, media, row, uid: data.user.id };
   }
-  return { none: true };
+  // Compte sans profil : vendeur de terrains (créé au dépôt d'une annonce).
+  const digits = String(data.user.email ?? '').replace(/^m237|@.*$/g, '');
+  const tel = /^[26]\d{8}$/.test(digits) ? `+237 ${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}` : '';
+  return { kind: 'seller', row: { phone: tel }, uid: data.user.id };
+}
+
+const LAND_COLS = 'id, kind, title, description, surface_m2, price_xaf, negotiable, city, region, locality, seller_role, status, fee_xaf, paid_at, published_at, expires_at, created_at';
+async function landsOf(db, uid) {
+  const { data } = await db.from('land_listings').select(LAND_COLS).eq('user_id', uid).order('created_at', { ascending: false });
+  const rows = data ?? [];
+  if (!rows.length) return [];
+  const { data: files } = await db.from('land_files').select('id, listing_id, kind, file_path').in('listing_id', rows.map(r => r.id));
+  const photos = (files ?? []).filter(x => x.kind === 'photo');
+  const urls = photos.length ? (await db.storage.from('media').createSignedUrls(photos.map(x => x.file_path), 3600)).data ?? [] : [];
+  const byPath = Object.fromEntries(urls.map(u => [u.path, u.signedUrl]));
+  return rows.map(r => ({
+    ...r,
+    photos: photos.filter(x => x.listing_id === r.id).map(x => ({ id: x.id, url: byPath[x.file_path] ?? null })),
+    proofs: (files ?? []).filter(x => x.listing_id === r.id && x.kind === 'proof').length,
+  }));
 }
 
 async function view(db, me) {
+  let lands = [];
+  try { lands = await landsOf(db, me.uid); } catch { /* SQL 0011/0012 pas encore exécuté */ }
+  if (me.kind === 'seller') return { ok: true, kind: 'seller', profile: me.row, photoUrl: null, offers: null, docs: null, referral: null, lands };
   const { admin_note, ...profile } = me.row;
   const path = profile[me.media];
   const photoUrl = path ? (await db.storage.from('media').createSignedUrl(path, 3600)).data?.signedUrl ?? null : null;
@@ -39,14 +61,13 @@ async function view(db, me) {
   }
   let referral = null;
   try { if (profile.referral_code) referral = await summary(db, me.kind, me.row.id, profile.referral_code); } catch { /* SQL 0010 pas encore exécuté */ }
-  return { ok: true, kind: me.kind, profile, photoUrl, offers, docs, referral };
+  return { ok: true, kind: me.kind, profile, photoUrl, offers, docs, referral, lands };
 }
 
 async function handleGet(request) {
   const db = serverDb();
   const me = await whoami(request, db);
   if (!me) return fail('Session expirée. Reconnectez-vous.', 401);
-  if (me.none) return fail('Aucun profil n’est lié à ce compte.', 404);
   return Response.json(await view(db, me));
 }
 
@@ -64,16 +85,59 @@ async function offerCreate(db, me, f) {
   return Response.json(await view(db, me));
 }
 
+// Annonces de terrains du membre connecté (tous types de comptes) : modifier, photos, vendu, supprimer.
+async function landAction(db, me, action, f) {
+  const { data: l } = await db.from('land_listings').select('id, status').eq('id', f('land_id')).eq('user_id', me.uid).maybeSingle();
+  if (!l) return fail('Annonce introuvable.', 404);
+  const editable = ['pending', 'docs_ok', 'published'].includes(l.status);
+
+  if (action === 'land_update') {
+    if (!editable) return fail('Cette annonce ne peut plus être modifiée. Contactez l’équipe Agrojobers.');
+    const title = txt(f('title'), 160);
+    if (title.length < 3) return fail('Le titre est obligatoire.');
+    const price = Math.round(Number(String(f('price') ?? '').replace(/\D/g, '')));
+    const { error } = await db.from('land_listings').update({
+      title, description: txt(f('description'), 3000) || null, price_xaf: price > 0 ? price : null, negotiable: f('negotiable') === 'on',
+      city: txt(f('city'), 80) || null, locality: txt(f('locality'), 120) || null, updated_at: new Date().toISOString(),
+    }).eq('id', l.id);
+    if (error) return fail('Enregistrement impossible. Réessayez.', 500, error.message);
+  } else if (action === 'land_sold') {
+    if (l.status === 'rejected') return fail('Action impossible sur une annonce refusée.');
+    await db.from('land_listings').update({ status: 'sold', updated_at: new Date().toISOString() }).eq('id', l.id);
+  } else if (action === 'land_delete') {
+    const { data: files } = await db.from('land_files').select('file_path').eq('listing_id', l.id);
+    await db.from('land_listings').delete().eq('id', l.id);
+    if ((files ?? []).length) await db.storage.from('media').remove(files.map(x => x.file_path));
+  } else if (action === 'land_photo_add') {
+    if (!editable) return fail('Cette annonce ne peut plus être modifiée.');
+    const file = f('photo');
+    if (!file || typeof file !== 'object' || !file.size) return fail('Choisissez une image.');
+    if (!['image/webp', 'image/jpeg'].includes(file.type) || file.size > 1048576) return fail('Image refusée (WebP ou JPEG, 1 Mo maximum).');
+    const { count } = await db.from('land_files').select('*', { count: 'exact', head: true }).eq('listing_id', l.id).eq('kind', 'photo');
+    if ((count ?? 0) >= 4) return fail('4 photos au maximum. Supprimez-en une pour en ajouter.');
+    const path = `land/${l.id}/${crypto.randomUUID()}.${file.type === 'image/webp' ? 'webp' : 'jpg'}`;
+    const up = await db.storage.from('media').upload(path, file, { contentType: file.type });
+    if (up.error) return fail('Envoi de l’image impossible. Réessayez.', 500, up.error.message);
+    const { error } = await db.from('land_files').insert({ listing_id: l.id, kind: 'photo', file_path: path });
+    if (error) { await db.storage.from('media').remove([path]); return fail('Enregistrement impossible. Réessayez.', 500, error.message); }
+  } else if (action === 'land_photo_delete') {
+    const { data: ph } = await db.from('land_files').select('id, file_path').eq('id', f('file_id')).eq('listing_id', l.id).eq('kind', 'photo').maybeSingle();
+    if (ph) { await db.from('land_files').delete().eq('id', ph.id); await db.storage.from('media').remove([ph.file_path]); }
+  }
+  return Response.json(await view(db, me));
+}
+
 async function handlePost(request) {
   const db = serverDb();
   const me = await whoami(request, db);
   if (!me) return fail('Session expirée. Reconnectez-vous.', 401);
-  if (me.none) return fail('Aucun profil n’est lié à ce compte.', 404);
 
   let form;
   try { form = await request.formData(); } catch { return fail('Requête invalide.'); }
   const f = k => form.get(k);
   const action = f('action') || 'profile';
+  if (action.startsWith('land_')) return landAction(db, me, action, f);
+  if (me.kind === 'seller') return fail('Action impossible avec ce compte.');
 
   if (me.kind !== 'employer' && action === 'doc_add') {
     const kind = f('doc_kind') === 'diploma' ? 'diploma' : 'work';

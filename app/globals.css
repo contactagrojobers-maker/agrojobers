@@ -190,3 +190,10 @@ input,select,textarea{width:100%;border:1px solid #cedacd;background:#fff;border
 .adm-row .pay{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.adm-row .pay input{width:140px}
 .links a[href="/terrains"],.links a[href="/a-propos"]{white-space:nowrap}
 @media(min-width:801px){.links{gap:16px}}
+
+/* Page active dans le menu */
+.links a,.actions>a:not(.btn){padding:7px 8px;border-radius:999px;transition:background .15s,color .15s}
+.links a.on,.actions>a.on{background:#e4efd3;color:#173d2a;box-shadow:inset 0 -2px 0 #6a982f}
+@media(max-width:800px){.nav.open .links a{border-radius:8px}.nav.open .links a.on{background:#e4efd3;box-shadow:inset 3px 0 0 #6a982f}}
+.legal{max-width:860px}.legal h2{font-size:22px}.land-mine{border-top:1px solid var(--line);padding:14px 0}.land-edit{margin-top:10px}.land-edit summary{cursor:pointer;font-weight:700;color:var(--g)}.land-edit .cform{margin-top:10px}
+@media(min-width:801px){.links{gap:2px}.actions{gap:8px}.actions .btn{white-space:nowrap;padding-left:14px;padding-right:14px}}

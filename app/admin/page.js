@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import { sign } from '../../lib/whatsapp.js';
 import { money } from '../../lib/format.js';
 import Ambassadeurs from './Ambassadeurs.js';
 import Land from './Land.js';
@@ -116,7 +117,7 @@ export default function Admin() {
   const remove = async id => { if (!confirm('Supprimer définitivement ?')) return; const { error } = await db.from(table).delete().eq('id', id); error ? setMsg(error.message) : load(); };
   const purgeDemo = async () => {
     if (!confirm('Supprimer tous les profils et offres d’exemple ?')) return;
-    for (const t of ['professionals', 'providers', 'job_offers']) await db.from(t).delete().eq('is_demo', true);
+    for (const t of ['professionals', 'providers', 'job_offers', 'land_listings']) await db.from(t).delete().eq('is_demo', true);
     load();
   };
 
@@ -142,7 +143,7 @@ export default function Admin() {
       : table === 'reviews' ? `Bonjour ${name}, c’est l’équipe Agrojobers : nous vérifions l’avis que vous avez laissé. Pouvez-vous confirmer que c’est bien vous ?`
       : isRequest ? `Bonjour ${name}, c’est l’équipe Agrojobers au sujet de votre demande de contact.`
       : `Bonjour ${name}, votre profil est validé sur Agrojobers et visible par les employeurs (${SITE}). Connectez-vous sur ${SITE}/connexion avec votre numéro de téléphone et le mot de passe choisi à l’inscription pour modifier votre profil et votre photo.`;
-    return `https://wa.me/${n}?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/${n}?text=${encodeURIComponent(sign(text))}`;
   };
   return (
     <div className="adm">
@@ -168,7 +169,7 @@ export default function Admin() {
           <div className="reset-box">
             <b>Nouveau mot de passe de {reset.name}</b>
             <p>Identifiant : <code>{reset.login}</code> · Mot de passe : <code>{reset.password}</code></p>
-            <a className="adm-btn wa" target="_blank" rel="noopener" href={`https://wa.me/${digits(reset.whatsapp)}?text=${encodeURIComponent(`Bonjour ${reset.name}, voici vos nouveaux accès Agrojobers. Identifiant : ${reset.login}. Mot de passe : ${reset.password}. Connectez-vous sur ${SITE}/connexion puis changez ce mot de passe dans « Mon espace ».`)}`}>Envoyer par WhatsApp</a>
+            <a className="adm-btn wa" target="_blank" rel="noopener" href={`https://wa.me/${digits(reset.whatsapp)}?text=${encodeURIComponent(sign(`Bonjour ${reset.name}, voici vos nouveaux accès Agrojobers. Identifiant : ${reset.login}. Mot de passe : ${reset.password}. Connectez-vous sur ${SITE}/connexion puis changez ce mot de passe dans « Mon espace ».`))}`}>Envoyer par WhatsApp</a>
             <button className="adm-btn alt" onClick={() => setReset(null)}>Fermer</button>
             <small>Ce mot de passe n’est affiché qu’une fois.</small>
           </div>

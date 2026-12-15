@@ -123,6 +123,7 @@ export default function Form() {
       {member && <label>Quelqu’un vous a recommandé Agrojobers ? (facultatif)<input name="referral" value={ref} onChange={e => setRef(e.target.value)} placeholder="Son code (AGRO-XXXX) ou son numéro de téléphone" maxLength="40" autoComplete="off" /><small className="muted">Il doit être inscrit sur Agrojobers. Cela lui permet d’être récompensé.</small></label>}
       {member && <Field label="WhatsApp (facultatif)" name="whatsapp" type="tel" placeholder="+237 6XX XXX XXX" />}
       {<Field label="Choisissez un mot de passe (8 caractères minimum)" name="password" type="text" minLength="8" required autoComplete="off" placeholder="Notez-le : il vous servira à vous connecter" />}
+      <label className="check"><input type="checkbox" name="consent" required /> J’accepte les <a href="/conditions" target="_blank" rel="noopener">conditions d’utilisation</a> et la <a href="/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>, et que mes informations soient publiées sur le site selon ces règles.</label>
       <Turnstile />
       <button className="btn" disabled={state.busy}>{state.busy ? 'Envoi en cours…' : 'Envoyer mon dossier'}</button>
       {state.msg && <div className="msg err">{state.msg}{state.detail && <small style={{ display: 'block', marginTop: 6, opacity: .75 }}>Détail technique : {state.detail}</small>}</div>}

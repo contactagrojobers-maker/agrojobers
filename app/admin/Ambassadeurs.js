@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { sign } from '../../lib/whatsapp.js';
 import { money } from '../../lib/format.js';
 
 const SITE = 'https://agrojobers.vercel.app';
@@ -31,7 +32,7 @@ export default function Ambassadeurs({ db, setMsg }) {
 
   const bonus1 = Number(settings?.referral_bonus_signup ?? 300), bonus2 = Number(settings?.referral_bonus_active ?? 3000);
   const codeMessage = m => `Bonjour ${m.name}, c’est l’équipe Agrojobers. Bonne nouvelle : vous pouvez maintenant devenir ambassadeur Agrojobers et gagner de l’argent. Votre code personnel : ${m.code}. Partagez ce lien : ${SITE}/rejoindre?ref=${m.code}. Vous gagnez ${bonus1} FCFA pour chaque personne inscrite grâce à vous dont le profil est validé, plus ${bonus2} FCFA quand elle décroche sa première mise en relation avec un employeur. Plus vous parrainez, plus votre profil est mis en avant. Retrouvez votre code et vos parrainages dans « Mon espace » : ${SITE}/connexion`;
-  const waLink = (m, text) => { const n = digits(m.whatsapp || m.phone); return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null; };
+  const waLink = (m, text) => { const n = digits(m.whatsapp || m.phone); return n ? `https://wa.me/${n}?text=${encodeURIComponent(sign(text))}` : null; };
   const markSent = async m => { await db.from(m.table).update({ referral_sent_at: new Date().toISOString() }).eq('id', m.id); load(); };
 
   const pay = async r => {

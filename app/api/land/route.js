@@ -6,6 +6,7 @@ export const runtime = 'nodejs';
 const fail = (message, status = 400, detail) => Response.json({ ok: false, message, detail }, { status });
 const REGIONS = ['Adamaoua', 'Centre', 'Est', 'Extrême-Nord', 'Littoral', 'Nord', 'Nord-Ouest', 'Ouest', 'Sud', 'Sud-Ouest'];
 const TITLES = ['titre_foncier', 'certificat_propriete', 'attestation_vente', 'autre'];
+const AUTH_DOMAIN = 'agrojobers.vercel.app';
 const okImage = f => f && typeof f === 'object' && f.size > 0 && ['image/webp', 'image/jpeg'].includes(f.type) && f.size <= 1048576;
 
 async function handle(request) {
@@ -36,12 +37,33 @@ async function handle(request) {
   if (![...photos, ...proofs].every(okImage)) return fail('Image refusée (WebP ou JPEG, 1 Mo maximum chacune).');
 
   const db = serverDb();
+
+  // Compte vendeur : soit la personne est déjà connectée (membre ou vendeur), soit on crée un compte téléphone + mot de passe.
+  let userId = null, createdUser = false;
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (token) {
+    const { data } = await db.auth.getUser(token);
+    userId = data?.user?.id ?? null;
+  }
+  if (!userId) {
+    const password = String(f('password') ?? '');
+    if (password.length < 8 || password.length > 72) return fail('Choisissez un mot de passe d’au moins 8 caractères : il vous permettra de modifier ou supprimer votre annonce.');
+    const { data, error: ue } = await db.auth.admin.createUser({ email: `m${tel.replace(/\D/g, '')}@${AUTH_DOMAIN}`, password, email_confirm: true });
+    if (ue) {
+      const taken = /already|registered|exists/i.test(ue.message);
+      return fail(taken ? 'Ce numéro a déjà un compte Agrojobers. Connectez-vous via « Mon espace », puis revenez publier votre terrain.' : 'Création du compte impossible. Réessayez.', taken ? 409 : 500, ue.message);
+    }
+    userId = data.user.id; createdUser = true;
+  }
+  const dropUser = async () => { if (createdUser) await db.auth.admin.deleteUser(userId); };
+
   const { data: listing, error } = await db.from('land_listings').insert({
+    user_id: userId,
     kind, title: txt(f('title'), 160), description: txt(f('description'), 3000) || null, surface_m2: m2, price_xaf: price > 0 ? price : null,
     negotiable: f('negotiable') === 'on', city: txt(f('city'), 80) || null, region, locality: txt(f('locality'), 120) || null,
     seller_role: role, seller_name: txt(f('seller_name'), 120), seller_phone: tel, title_type: TITLES.includes(f('title_type')) ? f('title_type') : null,
   }).select('id').single();
-  if (error) return fail('Enregistrement impossible. Réessayez dans un instant.', 500, error.message);
+  if (error) { await dropUser(); return fail('Enregistrement impossible. Réessayez dans un instant.', 500, error.message); }
 
   const uploaded = [];
   const put = async (file, fileKind) => {
@@ -58,9 +80,10 @@ async function handle(request) {
   } catch (e) {
     if (uploaded.length) await db.storage.from('media').remove(uploaded);
     await db.from('land_listings').delete().eq('id', listing.id);
+    await dropUser();
     return fail('Envoi des images impossible. Réessayez.', 500, String(e.message));
   }
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, login: tel });
 }
 
 export async function POST(request) {

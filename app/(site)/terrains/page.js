@@ -2,7 +2,7 @@ import { listLand, REGIONS } from '../../../lib/catalogue.js';
 import { LandCard, PageHead, Empty } from '../../../components/Cards.js';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Terrains à vendre | Agrojobers', description: 'Terrains agricoles et terrains d’habitation à vendre au Cameroun, avec pièces vérifiées par l’équipe Agrojobers.' };
+export const metadata = { title: 'Terrains à vendre | Agrojobers', description: 'Terrains agricoles et terrains d’habitation à vendre au Cameroun, dont les pièces sont examinées par l’équipe Agrojobers.' };
 
 export default async function Page({ searchParams: sp }) {
   const items = await listLand(sp);
@@ -10,7 +10,7 @@ export default async function Page({ searchParams: sp }) {
   return (
     <>
       <PageHead image="/images/banniere-offres.webp" eyebrow="TERRAINS" title="Terrains agricoles et terrains d’habitation à vendre."
-        text="Chaque annonce est publiée après vérification des pièces du vendeur par l’équipe Agrojobers." />
+        text="Chaque annonce est publiée après examen des pièces du vendeur par l’équipe Agrojobers." />
       <main className="wrap">
         <form className="filterbar" action="/terrains" method="get">
           <input name="q" defaultValue={sp.q ?? ''} placeholder="Mot-clé ou quartier" />
@@ -26,7 +26,11 @@ export default async function Page({ searchParams: sp }) {
         </form>
         <div className="cards">{items.map(i => <LandCard key={i.id} l={i} />)}</div>
         {!items.length && <Empty filtered={filtered} />}
-        <p className="muted" style={{ marginTop: 28 }}>Vous avez un terrain à vendre ? <a href="/terrains/vendre">Publiez votre annonce</a>. Propriétaires et démarcheurs doivent fournir leurs pièces justificatives. Agrojobers n’est pas partie à la vente : visitez toujours le terrain et faites contrôler le titre avant de payer.</p>
+        <div className="proof-box" style={{ marginTop: 28 }}>
+          <b>Important : Agrojobers n’est pas le vendeur.</b>
+          <p className="muted" style={{ margin: '6px 0 0' }}>Agrojobers met seulement en relation des acheteurs et des vendeurs. Nous n’achetons, ne vendons ni ne gérons aucun terrain, nous ne garantissons pas la validité des titres et nous ne recevons aucun argent du prix de vente. Visitez le terrain, rencontrez le propriétaire, faites contrôler le titre foncier auprès des services des Domaines et passez par un notaire avant de payer. <a href="/conditions#terrains">Lire les conditions</a>.</p>
+        </div>
+        <p className="muted" style={{ marginTop: 16 }}>Vous avez un terrain à vendre ? <a href="/terrains/vendre">Publiez votre annonce</a>. Propriétaires et démarcheurs doivent fournir leurs pièces justificatives.</p>
       </main>
     </>
   );

@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { memberDb } from '../../../../lib/memberClient.js';
 import Turnstile, { resetTurnstile } from '../../../../components/Turnstile.js';
 import { compress } from '../../../../lib/compress.js';
 
@@ -10,6 +11,8 @@ export default function VendreForm({ fee }) {
   const [role, setRole] = useState('proprietaire');
   const [state, setState] = useState({ busy: false, msg: '' });
   const [done, setDone] = useState(false);
+  const [logged, setLogged] = useState(false);
+  useEffect(() => { memberDb().auth.getSession().then(({ data }) => setLogged(Boolean(data.session))); }, []);
 
   async function submit(e) {
     e.preventDefault();
@@ -24,7 +27,8 @@ export default function VendreForm({ fee }) {
       data.delete('photos'); data.delete('proofs');
       for (const f of photoFiles) { const b = await compress(f, 1000); data.append('photos', b, b.type === 'image/webp' ? 'p.webp' : 'p.jpg'); }
       for (const f of proofFiles) { const b = await compress(f, 1600); data.append('proofs', b, b.type === 'image/webp' ? 'd.webp' : 'd.jpg'); }
-      const res = await fetch('/api/land', { method: 'POST', body: data });
+      const session = (await memberDb().auth.getSession()).data.session;
+      const res = await fetch('/api/land', { method: 'POST', body: data, headers: session ? { Authorization: `Bearer ${session.access_token}` } : {} });
       const raw = await res.text();
       let json = null; try { json = JSON.parse(raw); } catch { /* réponse non JSON */ }
       if (!json) throw new Error('Le serveur n’a pas répondu correctement (erreur ' + res.status + '). Réessayez.');
@@ -44,7 +48,8 @@ export default function VendreForm({ fee }) {
       <div className="done-ico">✓</div>
       <h2>Annonce reçue !</h2>
       <p>L’équipe Agrojobers examine vos pièces justificatives. Si elles sont conformes, nous vous écrivons sur WhatsApp pour le paiement des frais de publication ({fee}). Votre annonce est publiée dès que le paiement est reçu.</p>
-      <p><a className="btn outline" href="/terrains">Voir les terrains</a></p>
+      <p>Vous pouvez à tout moment modifier ou supprimer votre annonce, ajouter des photos ou la marquer comme vendue depuis <b>Mon espace</b>{logged ? '' : ' (connexion avec votre numéro de téléphone et le mot de passe choisi)'}.</p>
+      <p><a className="btn" href="/espace">Mon espace</a> <a className="btn outline" href="/terrains">Voir les terrains</a></p>
     </div>
   );
 
@@ -84,7 +89,10 @@ export default function VendreForm({ fee }) {
 
       <Field label="Votre nom" name="seller_name" required />
       <Field label="Votre téléphone (WhatsApp de préférence)" name="phone" type="tel" required placeholder="+237 6XX XXX XXX" />
-      <label className="check"><input type="checkbox" name="attest" required /> Je certifie que ces informations et ces pièces sont exactes. Je comprends que {fee} de frais de publication sont à payer après vérification, et qu’Agrojobers n’est pas partie à la vente.</label>
+      {logged
+        ? <p className="muted" style={{ margin: 0 }}>Vous êtes connecté(e) : l’annonce sera rattachée à votre compte et gérable depuis <a href="/espace">Mon espace</a>.</p>
+        : <label>Choisissez un mot de passe (8 caractères minimum)<input name="password" type="text" minLength="8" required autoComplete="off" placeholder="Il vous servira à modifier ou supprimer votre annonce" /><small className="muted">Votre identifiant sera le téléphone saisi ci-dessus. Déjà inscrit sur Agrojobers ? <a href="/connexion">Connectez-vous d’abord</a>.</small></label>}
+      <label className="check"><input type="checkbox" name="attest" required /> Je certifie que ces informations et ces pièces sont exactes et que j’ai le droit de vendre ce terrain. Je comprends que {fee} de frais de publication sont à payer après examen de mes pièces, qu’Agrojobers est un simple intermédiaire de mise en relation, n’est pas partie à la vente et ne garantit pas la validité du titre. J’accepte les <a href="/conditions" target="_blank" rel="noopener">conditions d’utilisation</a> et la <a href="/confidentialite" target="_blank" rel="noopener">politique de confidentialité</a>.</label>
       <Turnstile />
       <button className="btn" disabled={state.busy}>{state.busy ? 'Envoi en cours…' : 'Envoyer mon annonce'}</button>
       {state.msg && <div className="msg err">{state.msg}</div>}

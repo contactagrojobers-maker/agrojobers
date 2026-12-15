@@ -128,7 +128,7 @@ export const LandCard = ({ l }) => (
     <div className="pc-img">{l.photos?.[0] ? <img src={l.photos[0]} alt={l.title} loading="lazy" /> : <img src="/images/accueil-hero.webp" alt="" loading="lazy" />}<span className="tag">{LAND_KIND[l.kind]}</span></div>
     <div>
       <h3>{l.title}</h3>
-      <span className="badge-ok">✓ Pièces vérifiées</span>
+      <span className="badge-ok">✓ Pièces examinées</span>
       <p className="meta">{[surface(l.surface_m2), [l.locality, l.city].filter(Boolean).join(', '), l.region].filter(Boolean).join(' · ')}</p>
       <p className="price">{l.price_xaf ? money(String(l.price_xaf)) : 'Prix sur demande'}{l.negotiable ? ' · négociable' : ''}</p>
       {l.description && <p className="excerpt">{l.description}</p>}
@@ -136,7 +136,7 @@ export const LandCard = ({ l }) => (
       <Detail title={l.title} subtitle={LAND_KIND[l.kind]} image={l.photos?.[0] || '/images/accueil-hero.webp'} tag={LAND_KIND[l.kind]} photos={l.photos?.slice(1)}
         facts={[['Prix', l.price_xaf ? money(String(l.price_xaf)) + (l.negotiable ? ' (négociable)' : '') : null], ['Superficie', surface(l.surface_m2)], ['Localisation', [l.locality, l.city, l.region].filter(Boolean).join(', ')],
           ['Vendeur', ROLE[l.seller_role]], ['Document', TITLE_TYPE[l.title_type]], ['Annonce publiée le', day(l.published_at)]].filter(([, v]) => v)}
-        text={(l.description ? l.description + '\n\n' : '') + 'Agrojobers a vérifié les pièces fournies par le vendeur mais n’est pas partie à la vente. Visitez le terrain et faites contrôler le titre auprès des services des Domaines avant tout paiement.'}
+        text={(l.description ? l.description + '\n\n' : '') + 'Agrojobers a examiné les pièces fournies par le vendeur, mais n’en garantit ni l’authenticité ni la validité du titre. Agrojobers met seulement en relation acheteurs et vendeurs : elle n’est pas partie à la vente et ne perçoit aucun paiement lié au prix du terrain. Visitez le terrain, rencontrez le propriétaire et faites contrôler le titre auprès des services des Domaines (et d’un notaire) avant tout paiement. Voir nos conditions d’utilisation.'}
         cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par le terrain « ${l.title} » (réf. ${l.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'land', id: l.id }} />
     </div>
   </article>

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { money, surface } from '../../lib/format.js';
 
+import { sign } from '../../lib/whatsapp.js';
 const digits = v => String(v ?? '').replace(/\D/g, '');
 const KIND = { agricole: 'Terrain agricole', habitation: 'Terrain d’habitation' };
 const ROLE = { proprietaire: 'Propriétaire', demarcheur: 'Démarcheur' };
@@ -45,7 +46,7 @@ export default function Land({ db, setMsg }) {
     const { error } = await db.from('land_listings').delete().eq('id', r.id);
     error ? setMsg(error.message) : load();
   };
-  const wa = (r, text) => { const n = digits(r.seller_phone); return n ? `https://wa.me/${n}?text=${encodeURIComponent(text)}` : null; };
+  const wa = (r, text) => { const n = digits(r.seller_phone); return n ? `https://wa.me/${n}?text=${encodeURIComponent(sign(text))}` : null; };
   const askPayment = r => `Bonjour ${r.seller_name}, c’est l’équipe Agrojobers. Vos pièces pour le terrain « ${r.title} » ont été vérifiées. Pour publier l’annonce pendant 90 jours, les frais de publication sont de ${money(String(fee))}, à régler par Mobile Money. Je vous envoie le numéro de paiement dès votre accord. Merci !`;
   const published = r => `Bonjour ${r.seller_name}, votre annonce « ${r.title} » est maintenant publiée sur Agrojobers (https://agrojobers.vercel.app/terrains) pour 90 jours. Prévenez-nous dès que le terrain est vendu.`;
 

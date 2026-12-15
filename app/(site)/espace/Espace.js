@@ -127,6 +127,19 @@ export default function Espace() {
   if (data.error) return <div className="msg err">{data.error} <a href="/connexion">Se reconnecter</a></div>;
 
   const p = data.profile;
+  if (data.kind === 'seller') return (
+    <div className="espace">
+      <div className="status approved"><b>Espace vendeur de terrains</b><span>Gérez ici vos annonces. Identifiant de connexion : {p.phone || 'votre numéro'}.</span></div>
+      <Lands lands={data.lands ?? []} post={post} setData={setData} setState={setState} state={state} compress={compress} />
+      <form className="form-card" onSubmit={changePassword}>
+        <b>Changer mon mot de passe</b>
+        <label>Nouveau mot de passe (8 caractères minimum)<input type="text" value={pw} onChange={e => setPw(e.target.value)} autoComplete="off" /></label>
+        <button className="btn outline">Modifier le mot de passe</button>
+        {state.msg && <div className={`msg ${state.err ? 'err' : ''}`}>{state.msg}</div>}
+      </form>
+      <p><button className="btn outline" onClick={async () => { await db.auth.signOut(); window.location.href = '/'; }}>Se déconnecter</button></p>
+    </div>
+  );
   const [label, hint] = STATUS[p.status] ?? STATUS.pending;
   const isPro = data.kind === 'professional';
   const isEmployer = data.kind === 'employer';
@@ -228,6 +241,8 @@ export default function Espace() {
         </>
       )}
 
+      {(data.lands ?? []).length > 0 && <Lands lands={data.lands} post={post} setData={setData} setState={setState} state={state} compress={compress} />}
+
       {data.referral && <Referral r={data.referral} />}
 
       <form className="form-card" onSubmit={changePassword}>
@@ -261,6 +276,93 @@ function Referral({ r }) {
       <p className="muted" style={{ margin: 0 }}>{r.tierName ? <>Niveau actuel : <b>{r.tierName}</b>. </> : null}{r.next ? <>Encore <b>{r.next.remaining}</b> filleul(s) validé(s) pour devenir <b>{r.next.name}</b>.</> : 'Vous avez atteint le niveau maximum. Merci !'}</p>
       <div className="ref-bar"><i style={{ width: pct + '%' }} /></div>
       <small className="muted">Palier Ambassadeur : {r.tiers[0]} filleuls · Argent (priorité dans les listes) : {r.tiers[1]} · Or (priorité maximale) : {r.tiers[2]}. <a href="/ambassadeur">Voir les détails</a></small>
+    </div>
+  );
+}
+
+const LAND_STATUS = {
+  pending: ['En cours d’examen', 'L’équipe examine vos pièces justificatives.'],
+  docs_ok: ['Pièces examinées', 'Il reste le paiement des frais de publication : l’équipe vous a écrit ou va le faire sur WhatsApp.'],
+  published: ['Publiée', 'Votre annonce est visible sur le site.'],
+  rejected: ['Refusée', 'Contactez l’équipe Agrojobers sur WhatsApp pour connaître la raison.'],
+  sold: ['Vendu', 'Votre terrain est marqué comme vendu et n’est plus affiché.'],
+};
+
+function Lands({ lands, post, setData, setState, state, compress }) {
+  const run = async (fd, ok) => {
+    try { setData(await post(fd)); setState({ busy: false, msg: ok || '', err: false }); } catch (error) { setState({ busy: false, msg: error.message, err: true }); }
+  };
+  const act = (action, id, ask, extra = {}) => {
+    if (ask && !confirm(ask)) return;
+    const fd = new FormData(); fd.set('action', action); fd.set('land_id', id);
+    Object.entries(extra).forEach(([k, v]) => fd.set(k, v));
+    return run(fd);
+  };
+  const update = (e, id) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget); fd.set('action', 'land_update'); fd.set('land_id', id);
+    return run(fd, 'Annonce mise à jour ✓');
+  };
+  const addPhoto = async (e, id) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const img = await compress(fd.get('photo'), 1000);
+    if (!img) return setState({ busy: false, msg: 'Choisissez une image.', err: true });
+    fd.set('photo', img, img.type === 'image/webp' ? 'p.webp' : 'p.jpg'); fd.set('action', 'land_photo_add'); fd.set('land_id', id);
+    await run(fd, 'Photo ajoutée ✓'); form.reset();
+  };
+  return (
+    <div className="form-card" id="terrains">
+      <b>Mes annonces de terrains</b>
+      {lands.length === 0 && <p className="muted">Vous n’avez pas encore publié de terrain.</p>}
+      {lands.map(l => {
+        const [label, hint] = LAND_STATUS[l.status] ?? LAND_STATUS.pending;
+        const editable = ['pending', 'docs_ok', 'published'].includes(l.status);
+        const expired = l.status === 'published' && l.expires_at && new Date(l.expires_at) <= new Date();
+        return (
+          <div className="land-mine" key={l.id}>
+            <div className="offer-row">
+              <div><b>{l.title}</b><small>{[l.kind === 'agricole' ? 'Terrain agricole' : 'Terrain d’habitation', l.city || l.region, l.price_xaf ? money(String(l.price_xaf)) : null].filter(Boolean).join(' · ')}{l.status === 'published' && l.expires_at ? ` · en ligne jusqu’au ${new Date(l.expires_at).toLocaleDateString('fr-FR')}` : ''}</small></div>
+              <em className={l.status === 'published' && !expired ? 'approved' : l.status === 'rejected' || expired ? 'rejected' : 'pending'}>{expired ? 'Expirée' : label}</em>
+            </div>
+            <p className="muted" style={{ margin: '4px 0 8px' }}>{expired ? 'Votre annonce a expiré. Contactez l’équipe pour la renouveler.' : hint}</p>
+            <div className="offer-act">
+              {l.status === 'published' && <button type="button" className="btn outline sm" onClick={() => act('land_sold', l.id, 'Terrain vendu ? L’annonce sera retirée du site.')}>Marquer comme vendu</button>}
+              <button type="button" className="btn outline sm" onClick={() => act('land_delete', l.id, 'Supprimer définitivement cette annonce et ses photos ? Les frais de publication éventuellement payés ne sont pas remboursés.')}>Supprimer</button>
+            </div>
+            {editable && (
+              <details className="land-edit">
+                <summary>Modifier l’annonce</summary>
+                <form onSubmit={e => update(e, l.id)} className="cform">
+                  <label>Titre<input name="title" defaultValue={l.title} required maxLength="160" /></label>
+                  <label>Prix demandé (FCFA)<input name="price" inputMode="numeric" defaultValue={l.price_xaf ?? ''} /></label>
+                  <label className="check"><input type="checkbox" name="negotiable" defaultChecked={l.negotiable} /> Prix négociable</label>
+                  <label>Ville<input name="city" defaultValue={l.city ?? ''} /></label>
+                  <label>Quartier ou lieu-dit<input name="locality" defaultValue={l.locality ?? ''} /></label>
+                  <label>Description<textarea name="description" rows="5" maxLength="3000" defaultValue={l.description ?? ''} /></label>
+                  <button className="btn" disabled={state.busy}>Enregistrer</button>
+                  <small className="muted">La superficie, la région et les pièces justificatives ne se modifient pas ici : écrivez à l’équipe Agrojobers si elles doivent changer.</small>
+                </form>
+                <div className="doc-grid">
+                  {l.photos.map(ph => ph.url && (
+                    <div className="doc" key={ph.id}><img src={ph.url} alt="" />
+                      <button type="button" className="btn outline sm" onClick={() => act('land_photo_delete', l.id, 'Supprimer cette photo ?', { file_id: ph.id })}>Supprimer</button></div>
+                  ))}
+                </div>
+                {l.photos.length < 4 && (
+                  <form onSubmit={e => addPhoto(e, l.id)} className="cform">
+                    <label>Ajouter une photo ({l.photos.length}/4)<input name="photo" type="file" accept="image/*" required /></label>
+                    <button className="btn outline">Ajouter</button>
+                  </form>
+                )}
+              </details>
+            )}
+          </div>
+        );
+      })}
+      {state.msg && <div className={`msg ${state.err ? 'err' : ''}`}>{state.msg}</div>}
+      <p><a className="btn" href="/terrains/vendre">Publier un nouveau terrain</a></p>
     </div>
   );
 }
