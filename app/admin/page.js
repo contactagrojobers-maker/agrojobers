@@ -2,11 +2,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { money } from '../../lib/format.js';
+import Ambassadeurs from './Ambassadeurs.js';
+import Land from './Land.js';
 
 const TABLES = {
-  employers: 'Employeurs', professionals: 'Professionnels', providers: 'Prestataires', job_offers: 'Offres d’emploi', member_documents: 'Diplômes et réalisations', reviews: 'Avis', contact_requests: 'Demandes de contact' };
+  employers: 'Employeurs', professionals: 'Professionnels', providers: 'Prestataires', job_offers: 'Offres d’emploi', land_listings: 'Terrains', member_documents: 'Diplômes et réalisations', reviews: 'Avis', contact_requests: 'Demandes de contact' };
 const WAITING = {
-  employers: 'pending', professionals: 'pending', providers: 'pending', job_offers: 'pending', member_documents: 'pending', reviews: 'pending', contact_requests: 'new' };
+  employers: 'pending', professionals: 'pending', providers: 'pending', job_offers: 'pending', land_listings: 'pending', member_documents: 'pending', reviews: 'pending', contact_requests: 'new' };
 const HIDDEN = ['id', 'user_id', 'name', 'created_at', 'updated_at', 'photo_path', 'logo_path', 'full_name', 'company_name', 'title', 'requester_name', 'status', 'is_demo', 'target_id', 'closed_at', 'owner_id', 'file_path'];
 
 const digits = v => String(v ?? '').replace(/\D/g, '');
@@ -52,9 +54,21 @@ export default function Admin() {
       const error = daily.error || totals.error || top.error;
       if (error) return setMsg('Statistiques indisponibles : ' + error.message + ' (le SQL 0007 a-t-il été exécuté ?)');
       const revenue = Object.fromEntries((rev.data ?? []).map(r => [r.day, r]));
-      return setStats({ daily: daily.data ?? [], totals: (totals.data ?? [])[0] ?? { unique_visitors: 0, views: 0 }, top: top.data ?? [],
+      // Nombre d'inscrits à ce jour, par type (hors exemples)
+      const members = {};
+      await Promise.all(['professionals', 'providers', 'employers', 'job_offers', 'land_listings'].map(async t => {
+        const real = t !== 'employers' && t !== 'land_listings';
+        const q = status => { let x = db.from(t).select('*', { count: 'exact', head: true }); if (real) x = x.eq('is_demo', false); return status ? x.eq('status', status) : x; };
+        const [all, ok, wait] = await Promise.all([q(), q(t === 'land_listings' ? 'published' : 'approved'), q('pending')]);
+        const demo = real ? await db.from(t).select('*', { count: 'exact', head: true }).eq('is_demo', true) : { count: 0 };
+        members[t] = { total: all.count ?? 0, ok: ok.count ?? 0, wait: wait.count ?? 0, demo: demo.count ?? 0 };
+      }));
+      const [refTot, landPaid] = await Promise.all([db.rpc('admin_referral_totals'), db.from('land_listings').select('fee_xaf').not('paid_at', 'is', null)]);
+      const landRevenue = (landPaid.data ?? []).reduce((n, r) => n + (r.fee_xaf || 0), 0);
+      return setStats({ members, ref: refTot.error ? null : (refTot.data ?? [])[0] ?? null, landRevenue, daily: daily.data ?? [], totals: (totals.data ?? [])[0] ?? { unique_visitors: 0, views: 0 }, top: top.data ?? [],
         revenue, revenueTotal: (revAll.data ?? [])[0] ?? { amount: 0, paid: 0 }, revenueOk: !rev.error && !revAll.error });
     }
+    if (table === 'ambassadors' || table === 'land_listings') return;
     const { data, error } = await db.from(table).select('*').order('created_at', { ascending: false }).limit(200);
     if (error) return setMsg('Accès refusé ou erreur : ' + error.message);
     const sorted = (data ?? []).sort((a, b) => Number(b.status === WAITING[table]) - Number(a.status === WAITING[table]));
@@ -136,6 +150,7 @@ export default function Admin() {
         <a className="logo" href="/" aria-label="Agrojobers" />
         <p>ESPACE ADMINISTRATEUR</p>
         <button className={table === 'stats' ? 'on' : ''} onClick={() => setTable('stats')}>Statistiques</button>
+        <button className={table === 'ambassadors' ? 'on' : ''} onClick={() => setTable('ambassadors')}>Ambassadeurs</button>
         {Object.entries(TABLES).map(([k, v]) => (
           <button key={k} className={k === table ? 'on' : ''} onClick={() => setTable(k)}>{v}{counts[k] > 0 && <b>{counts[k]}</b>}</button>
         ))}
@@ -147,7 +162,7 @@ export default function Admin() {
       </aside>
       <main className="adm-main">
         <p className="kicker">CENTRE DE VALIDATION</p>
-        <h1>{table === 'stats' ? 'Statistiques' : TABLES[table]}</h1>
+        <h1>{table === 'stats' ? 'Statistiques' : table === 'ambassadors' ? 'Ambassadeurs' : TABLES[table]}</h1>
         {msg && <div className="msg err">{msg}</div>}
         {reset && (
           <div className="reset-box">
@@ -158,9 +173,11 @@ export default function Admin() {
             <small>Ce mot de passe n’est affiché qu’une fois.</small>
           </div>
         )}
+        {table === 'ambassadors' && <Ambassadeurs db={db} setMsg={setMsg} />}
+        {table === 'land_listings' && <Land db={db} setMsg={setMsg} />}
         {table === 'stats' && <Stats stats={stats} counts={counts} days={days} setDays={setDays} go={setTable} />}
-        {table !== 'stats' && !rows.length && !msg && <p className="muted">Rien à afficher pour le moment.</p>}
-        {table !== 'stats' && rows.map(r => (
+        {!['stats', 'ambassadors', 'land_listings'].includes(table) && !rows.length && !msg && <p className="muted">Rien à afficher pour le moment.</p>}
+        {!['stats', 'ambassadors', 'land_listings'].includes(table) && rows.map(r => (
           <div className="adm-row" key={r.id}>
             <div className="top-line">{thumbs[r.photo_path || r.logo_path || r.file_path] && <a href={thumbs[r.photo_path || r.logo_path || r.file_path]} target="_blank" rel="noopener" title="Ouvrir en grand"><img className="adm-thumb" src={thumbs[r.photo_path || r.logo_path || r.file_path]} alt="" /></a>}<b>{table === 'member_documents' ? `${r.kind === 'diploma' ? '🎓 Diplôme' : '📷 Réalisation'} — ${r.title} (${names[r.owner_id] ?? 'profil supprimé'})` : table === 'reviews' ? `★ ${r.rating} — ${names[r.target_id] ?? 'profil supprimé'}` : (r.full_name || r.company_name || r.name || r.title || r.requester_name)}</b><em className={r.status}>{r.status}</em>{r.is_demo && <em>exemple</em>}</div>
             {Object.entries(r).filter(([k, v]) => v !== null && v !== '' && !HIDDEN.includes(k)).map(([k, v]) => <small key={k}><b>{k}</b> : {Array.isArray(v) ? v.join(', ') : String(v)}</small>)}
@@ -208,6 +225,21 @@ function Stats({ stats, counts, days, setDays, go }) {
         <b>À traiter</b>
         {todo.length === 0 ? <span>Rien en attente 👍</span> : todo.map(([k, v]) => <button key={k} className="adm-btn" onClick={() => go(k)}>{counts[k]} · {v}</button>)}
       </div>
+      {stats?.members && (
+        <>
+          <h3>Inscrits à ce jour</h3>
+          <div className="stat-cards">
+            {[['professionals', 'professionnels', 'professionals'], ['providers', 'prestataires (entreprises)', 'providers'], ['employers', 'employeurs', 'employers'], ['job_offers', 'offres et tâches', 'job_offers'], ['land_listings', 'annonces de terrains', 'land_listings']].map(([k, label, tab]) => (
+              <div key={k} role="button" style={{ cursor: 'pointer' }} onClick={() => go(tab)}>
+                <b>{stats.members[k].total}</b><span>{label}</span>
+                <small style={{ display: 'block', marginTop: 6, color: '#436f3c' }}>{stats.members[k].ok} {k === 'land_listings' ? 'publiée(s)' : 'validé(s)'} · {stats.members[k].wait} en attente{stats.members[k].demo > 0 ? ` · ${stats.members[k].demo} exemple(s)` : ''}</small>
+              </div>
+            ))}
+            {stats.ref && <div role="button" style={{ cursor: 'pointer' }} onClick={() => go('ambassadors')}><b>{stats.ref.ambassadors}</b><span>ambassadeurs actifs</span><small style={{ display: 'block', marginTop: 6, color: '#436f3c' }}>{stats.ref.validated} filleul(s) validé(s) · {stats.ref.pending} en attente</small></div>}
+            {stats.landRevenue > 0 && <div className="money"><b>{money(String(stats.landRevenue))}</b><span>frais de publication des terrains encaissés</span></div>}
+          </div>
+        </>
+      )}
       <div className="stat-period">
         {[7, 30, 90].map(n => <button key={n} className={`adm-btn ${days === n ? '' : 'alt'}`} onClick={() => setDays(n)}>{n} jours</button>)}
       </div>

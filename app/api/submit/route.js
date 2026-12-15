@@ -1,4 +1,5 @@
 import { serverDb } from '../../../lib/db.js';
+import { findReferrer } from '../../../lib/referral.js';
 
 export const runtime = 'nodejs';
 
@@ -46,6 +47,14 @@ async function handle(request) {
   const password = String(f('password') ?? '');
   if (account && (password.length < 8 || password.length > 72)) return fail('Le mot de passe doit contenir au moins 8 caractères.');
 
+  // Parrainage (facultatif) : code AGRO-XXXX ou numéro du parrain, qui doit déjà être inscrit.
+  let referrer = null;
+  if (member && txt(f('referral'), 40)) {
+    referrer = await findReferrer(serverDb(), f('referral'));
+    if (!referrer) return fail('Code de parrainage introuvable. Vérifiez-le, ou laissez ce champ vide.');
+    if (referrer.phone === tel || referrer.whatsapp === tel) return fail('Vous ne pouvez pas vous parrainer vous-même.');
+  }
+
   const file = f('photo');
   const hasFile = file && typeof file === 'object' && file.size > 0;
   if (hasFile && (!['image/webp', 'image/jpeg'].includes(file.type) || file.size > 1048576)) return fail('Image refusée (WebP ou JPEG, 1 Mo maximum).');
@@ -70,7 +79,7 @@ async function handle(request) {
       contract_type: CONTRACTS.includes(f('contract_type')) ? f('contract_type') : null, salary: txt(f('salary'), 80) || null, deadline: isoDate(f('deadline')),
       kind: f('offer_kind') === 'task' ? 'task' : 'job', task_type: f('offer_kind') === 'task' ? txt(f('task_type'), 60) || null : null };
   } else if (kind === 'contact') {
-    if (!['professional', 'provider'].includes(f('target_kind')) || !txt(f('target_id'), 40) || !txt(f('requester_name'), 120)) return fail('Demande incomplète.');
+    if (!['professional', 'provider', 'land'].includes(f('target_kind')) || !txt(f('target_id'), 40) || !txt(f('requester_name'), 120)) return fail('Demande incomplète.');
     table = 'contact_requests';
     row = { target_kind: f('target_kind'), target_id: f('target_id'), requester_name: txt(f('requester_name'), 120), requester_phone: tel, message: txt(f('message'), 1000) };
   } else if (kind === 'review') {
@@ -91,7 +100,7 @@ async function handle(request) {
   } else return fail('Type de formulaire inconnu.');
 
   const db = serverDb();
-  let userId = null, mediaPath = null, employerId = null;
+  let userId = null, mediaPath = null, employerId = null, myCode = null;
   const undo = async () => {
     if (employerId) await db.from('employers').delete().eq('id', employerId);
     if (userId) await db.auth.admin.deleteUser(userId);
@@ -120,17 +129,24 @@ async function handle(request) {
 
   if (kind === 'offer') {
     const { data: emp, error: empError } = await db.from('employers')
-      .insert({ user_id: userId, name: row.employer_name, phone: tel, city: row.city, region: row.region }).select('id').single();
+      .insert({ user_id: userId, name: row.employer_name, phone: tel, city: row.city, region: row.region }).select('id, referral_code').single();
     if (empError) { await undo(); return fail('Enregistrement impossible. Réessayez dans un instant.', 500, empError.message); }
-    employerId = emp.id;
+    employerId = emp.id; myCode = emp.referral_code ?? null;
     row.employer_id = emp.id;
   }
 
-  const { error } = await db.from(table).insert(row);
+  const { data: created, error } = await db.from(table).insert(row).select(member ? 'id, referral_code' : 'id').single();
   if (error) {
     await undo();
     if (error.code === '23505' && kind === 'review') return fail('Vous avez déjà donné un avis sur ce profil avec ce numéro.', 409); return fail('Enregistrement impossible. Réessayez dans un instant.', 500, error.message); }
-  return Response.json({ ok: true, login: account ? tel : null });
+  if (member) {
+    myCode = created?.referral_code ?? null;
+    if (referrer && created?.id) {
+      const { error: refError } = await db.from('referrals').insert({ referrer_kind: referrer.kind, referrer_id: referrer.id, referred_kind: kind, referred_id: created.id, code: referrer.referral_code });
+      if (refError) console.error('referral insert failed', refError.message);
+    }
+  }
+  return Response.json({ ok: true, login: account ? tel : null, code: myCode });
 }
 
 export async function POST(request) {

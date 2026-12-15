@@ -1,5 +1,6 @@
 import { serverDb } from '../../../lib/db.js';
 import { txt, list, level, phone, contract, isoDate } from '../../../lib/validate.js';
+import { summary } from '../../../lib/referral.js';
 
 export const runtime = 'nodejs';
 const fail = (message, status = 400, detail) => Response.json({ ok: false, message, detail }, { status });
@@ -36,7 +37,9 @@ async function view(db, me) {
     const byPath = Object.fromEntries(urls.map(u => [u.path, u.signedUrl]));
     docs = (data ?? []).map(({ file_path, ...d }) => ({ ...d, url: byPath[file_path] ?? null }));
   }
-  return { ok: true, kind: me.kind, profile, photoUrl, offers, docs };
+  let referral = null;
+  try { if (profile.referral_code) referral = await summary(db, me.kind, me.row.id, profile.referral_code); } catch { /* SQL 0010 pas encore exécuté */ }
+  return { ok: true, kind: me.kind, profile, photoUrl, offers, docs, referral };
 }
 
 async function handleGet(request) {

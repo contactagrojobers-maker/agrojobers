@@ -30,8 +30,8 @@ input,select,textarea{width:100%;border:1px solid #cedacd;background:#fff;border
 .site-footer b{font-size:10px;color:#d5ed87;letter-spacing:1px;display:block;margin-bottom:14px}.site-footer a:not(.logo){display:block;font-size:12px;margin:9px 0}
 .global-support{position:fixed;right:18px;bottom:18px;z-index:30}.global-support a{background:#24b960;color:#fff;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:20px;box-shadow:0 4px 16px #173d2a40}
 @media(max-width:800px){.nav{height:68px;gap:12px}.links,.actions{display:none}.menu{display:inline-grid;place-items:center;margin-left:auto;width:42px;height:42px;border-radius:5px;background:#eef3e5;color:var(--g);font-size:23px;cursor:pointer}
-.nav.open{height:auto;min-height:68px;flex-wrap:wrap;padding:13px 20px 18px;box-shadow:0 12px 22px #173d2a12}.nav.open .links{display:flex;order:3;width:100%;flex-direction:column;align-items:stretch;gap:2px;padding:12px 0 8px;border-top:1px solid var(--line)}
-.nav.open .links a{padding:12px 4px;font-size:14px}.nav.open .actions{display:flex;order:4;width:100%}.nav.open .actions .btn{flex:1;min-height:43px}
+.nav.open{height:auto;min-height:68px;flex-wrap:wrap;padding:13px 20px 18px;box-shadow:0 12px 22px #173d2a12}.nav.open .links{display:flex;order:3;flex:0 0 100%;width:100%;flex-direction:column;align-items:stretch;gap:2px;padding:12px 0 8px;border-top:1px solid var(--line)}
+.nav.open .links a{padding:12px 4px;font-size:14px}.nav.open .actions{display:flex;order:4;flex:0 0 100%;width:100%}.nav.open .actions .btn{flex:1;min-height:43px}
 .page-hero,.pricing-in{grid-template-columns:1fr;gap:25px}.page-hero{padding:42px 25px}.illustration{height:240px}.wrap{padding:45px 20px}.cards,.choice-grid{grid-template-columns:1fr}.site-footer{grid-template-columns:1fr 1fr;padding:45px 25px}.site-footer>div:first-child{grid-column:span 2}.form-card{padding:20px}}
 /* Administration */
 .adm{display:grid;grid-template-columns:245px 1fr;min-height:100vh;background:#f4f5f1}
@@ -167,3 +167,26 @@ input,select,textarea{width:100%;border:1px solid #cedacd;background:#fff;border
 .stat-cards .money{background:#fff8e1;border-color:#f0d878}
 .pay{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .pay input{flex:1 1 200px;padding:8px 10px;border:1px solid #cfd8c4;border-radius:8px}
+
+/* Parrainage et terrains */
+.badge-amb{display:inline-block;background:#fff3d6;color:#8a5a00;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;margin:2px 6px 6px 0;border:1px solid #f0d878}
+.badge-rec{display:inline-block;background:#e0efff;color:#1b4f8a;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;margin:2px 6px 6px 0}
+.ref-box{background:#f4f9e6;border:2px dashed #9cc24a;border-radius:12px;padding:22px;margin:20px 0;text-align:center}
+.espace .ref-box{text-align:left;margin:0}
+.ref-box>b{display:block;font:700 20px var(--serif);margin-bottom:8px}
+.ref-box p{line-height:1.6;color:#3d5144}
+.ref-code{display:inline-block;background:#fff;border:2px solid var(--g);border-radius:8px;padding:10px 22px;font:700 28px/1.2 var(--sans);letter-spacing:3px;color:var(--g);margin:6px 0 14px}
+.ref-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.espace .ref-actions{justify-content:flex-start}
+.ref-box small{display:block;margin-top:12px}
+.ref-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:18px 0 12px}
+.ref-grid>div{background:#fff;border:1px solid #dfe7db;border-radius:10px;padding:12px;text-align:center}.ref-grid b{display:block;font-size:24px}.ref-grid span{font-size:12px;color:var(--muted)}
+.ref-grid .money{background:#fff8e1;border-color:#f0d878}
+.ref-bar{height:10px;border-radius:6px;background:#e3ebd8;overflow:hidden;margin:8px 0}.ref-bar i{display:block;height:100%;background:var(--g)}
+.top-amb{list-style:none;margin:0;padding:0;display:grid;gap:8px}.top-amb li{display:flex;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px}.top-amb span{color:var(--muted);font-size:13px}
+.price{font:700 18px var(--serif)!important;color:var(--g)!important;margin:4px 0 8px!important}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.proof-box{background:#fff8dc;border:2px dashed #d9b84a;border-radius:10px;padding:16px;margin:18px 0}
+.land-files{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.land-files a{display:block;width:86px;text-align:center;font-size:10px;color:var(--muted)}.land-files img{width:86px;height:86px;object-fit:cover;border-radius:6px;border:1px solid #cfd8cf}
+.adm-row .pay{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.adm-row .pay input{width:140px}
+.links a[href="/terrains"],.links a[href="/a-propos"]{white-space:nowrap}
+@media(min-width:801px){.links{gap:16px}}

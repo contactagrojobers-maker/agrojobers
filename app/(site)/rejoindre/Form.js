@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Ambassador from '../../../components/Ambassador.js';
 import OfferFields from '../../../components/OfferFields.js';
 import Turnstile, { resetTurnstile } from '../../../components/Turnstile.js';
 import { compress } from '../../../lib/compress.js';
@@ -15,6 +16,9 @@ export default function Form() {
   const [done, setDone] = useState(null);
   const [copied, setCopied] = useState(false);
   const member = kind !== 'offer';
+  const [ref, setRef] = useState('');
+  // Arrivée par un lien de parrainage : le code est déjà rempli.
+  useEffect(() => { const c = new URLSearchParams(window.location.search).get('ref'); if (c) setRef(c.slice(0, 20)); }, []);
 
   async function submit(e) {
     e.preventDefault();
@@ -32,7 +36,7 @@ export default function Form() {
       try { json = JSON.parse(raw); } catch { /* réponse non JSON : erreur serveur */ }
       if (!json) throw new Error('Le serveur n’a pas répondu correctement (erreur ' + res.status + '). Réessayez ou prévenez l’administrateur.');
       if (!json.ok) { const err = new Error(json.message); err.detail = json.detail; throw err; }
-      setDone({ kind, login: json.login, password });
+      setDone({ kind, login: json.login, password, code: json.code });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
       resetTurnstile();
@@ -71,6 +75,7 @@ export default function Form() {
             </div>
           </>
         ) : <p>Votre offre sera publiée après vérification par l’équipe Agrojobers.</p>}
+        {done.code && <Ambassador code={done.code} />}
         <p><a className="btn outline" href="/">Retour à l’accueil</a></p>
       </div>
     );
@@ -115,6 +120,7 @@ export default function Form() {
       </>}
 
       <Field label="Téléphone (ce sera votre identifiant)" name="phone" type="tel" required placeholder="+237 6XX XXX XXX" />
+      {member && <label>Quelqu’un vous a recommandé Agrojobers ? (facultatif)<input name="referral" value={ref} onChange={e => setRef(e.target.value)} placeholder="Son code (AGRO-XXXX) ou son numéro de téléphone" maxLength="40" autoComplete="off" /><small className="muted">Il doit être inscrit sur Agrojobers. Cela lui permet d’être récompensé.</small></label>}
       {member && <Field label="WhatsApp (facultatif)" name="whatsapp" type="tel" placeholder="+237 6XX XXX XXX" />}
       {<Field label="Choisissez un mot de passe (8 caractères minimum)" name="password" type="text" minLength="8" required autoComplete="off" placeholder="Notez-le : il vous servira à vous connecter" />}
       <Turnstile />

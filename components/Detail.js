@@ -6,7 +6,7 @@ import Turnstile, { resetTurnstile } from './Turnstile.js';
 
 // Bouton « En savoir plus » + fenêtre de détails.
 // Avec `contact` : la demande est enregistrée (nom + téléphone) avant d'ouvrir WhatsApp.
-export default function Detail({ title, subtitle, image, tag, facts = [], chips = [], text, cta, ctaLabel, contact, review, works, verified }) {
+export default function Detail({ title, subtitle, image, tag, facts = [], chips = [], text, cta, ctaLabel, contact, review, works, verified, photos = [] }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState('info');
   const [busy, setBusy] = useState(false);
@@ -59,6 +59,12 @@ export default function Detail({ title, subtitle, image, tag, facts = [], chips 
             {chips.length > 0 && <div className="chips">{chips.map(c => <small key={c}>{c}</small>)}</div>}
             {verified && <span className="badge-ok">✓ Diplôme vérifié par l’équipe Agrojobers</span>}
             {text && <p className="long">{text}</p>}
+            {photos.length > 0 && (
+              <div className="gallery">
+                <b>Photos</b>
+                <div>{photos.map(u => <figure key={u}><img src={u} alt="" loading="lazy" /></figure>)}</div>
+              </div>
+            )}
             {gallery.length > 0 && (
               <div className="gallery">
                 <b>Réalisations</b>

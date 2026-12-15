@@ -1,7 +1,8 @@
 import { LEVELS, REGIONS, domainFor, initials, wa } from '../lib/catalogue.js';
 import Detail from './Detail.js';
 import Stars from './Stars.js';
-import { money } from '../lib/format.js';
+import { money, surface } from '../lib/format.js';
+import { TIER_NAMES } from '../lib/referral.js';
 
 const years = n => (n > 0 ? `${n} an${n > 1 ? 's' : ''} d’expérience` : null);
 const place = x => [x.city, x.region].filter(Boolean).join(', ');
@@ -61,6 +62,8 @@ export const ProCard = ({ p }) => {
         <p className="role">{p.job_title}</p>
         <Stars rating={p.rating} />
         {p.verified && <span className="badge-ok">✓ Diplôme vérifié</span>}
+        {p.ambassador_level > 0 && <span className="badge-amb">★ {TIER_NAMES[p.ambassador_level]}</span>}
+        {p.recommended && <span className="badge-rec">Recommandé</span>}
         {p.available_for_tasks && <span className="badge-task">Disponible pour tâches ponctuelles</span>}
         <p className="meta">{[LEVELS[p.level], years(p.experience_years), p.city].filter(Boolean).join(' · ')}</p>
         {p.bio && <p className="excerpt">{p.bio}</p>}
@@ -84,6 +87,8 @@ export const ProviderCard = ({ p }) => {
         <h3>{p.company_name}</h3>
         <Stars rating={p.rating} />
         {p.verified && <span className="badge-ok">✓ Diplôme vérifié</span>}
+        {p.ambassador_level > 0 && <span className="badge-amb">★ {TIER_NAMES[p.ambassador_level]}</span>}
+        {p.recommended && <span className="badge-rec">Recommandé</span>}
         {p.available_for_tasks && <span className="badge-task">Disponible pour tâches ponctuelles</span>}
         <p className="meta">{place(p)}</p>
         {p.description && <p className="excerpt">{p.description}</p>}
@@ -113,3 +118,26 @@ export const OfferCard = ({ o }) => {
     </article>
   );
 };
+
+const LAND_KIND = { agricole: 'Terrain agricole', habitation: 'Terrain d’habitation' };
+const TITLE_TYPE = { titre_foncier: 'Titre foncier', certificat_propriete: 'Certificat de propriété', attestation_vente: 'Attestation de vente', autre: 'Autre document' };
+const ROLE = { proprietaire: 'Propriétaire', demarcheur: 'Démarcheur' };
+
+export const LandCard = ({ l }) => (
+  <article className="profile-card offer">
+    <div className="pc-img">{l.photos?.[0] ? <img src={l.photos[0]} alt={l.title} loading="lazy" /> : <img src="/images/accueil-hero.webp" alt="" loading="lazy" />}<span className="tag">{LAND_KIND[l.kind]}</span></div>
+    <div>
+      <h3>{l.title}</h3>
+      <span className="badge-ok">✓ Pièces vérifiées</span>
+      <p className="meta">{[surface(l.surface_m2), [l.locality, l.city].filter(Boolean).join(', '), l.region].filter(Boolean).join(' · ')}</p>
+      <p className="price">{l.price_xaf ? money(String(l.price_xaf)) : 'Prix sur demande'}{l.negotiable ? ' · négociable' : ''}</p>
+      {l.description && <p className="excerpt">{l.description}</p>}
+      <div className="chips">{[ROLE[l.seller_role], TITLE_TYPE[l.title_type]].filter(Boolean).map(x => <small key={x}>{x}</small>)}</div>
+      <Detail title={l.title} subtitle={LAND_KIND[l.kind]} image={l.photos?.[0] || '/images/accueil-hero.webp'} tag={LAND_KIND[l.kind]} photos={l.photos?.slice(1)}
+        facts={[['Prix', l.price_xaf ? money(String(l.price_xaf)) + (l.negotiable ? ' (négociable)' : '') : null], ['Superficie', surface(l.surface_m2)], ['Localisation', [l.locality, l.city, l.region].filter(Boolean).join(', ')],
+          ['Vendeur', ROLE[l.seller_role]], ['Document', TITLE_TYPE[l.title_type]], ['Annonce publiée le', day(l.published_at)]].filter(([, v]) => v)}
+        text={(l.description ? l.description + '\n\n' : '') + 'Agrojobers a vérifié les pièces fournies par le vendeur mais n’est pas partie à la vente. Visitez le terrain et faites contrôler le titre auprès des services des Domaines avant tout paiement.'}
+        cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par le terrain « ${l.title} » (réf. ${l.id.slice(0, 8)}).`)} ctaLabel="Contacter via Agrojobers" contact={{ kind: 'land', id: l.id }} />
+    </div>
+  </article>
+);

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { memberDb } from '../../../lib/memberClient.js';
 import OfferFields from '../../../components/OfferFields.js';
 import { compress } from '../../../lib/compress.js';
+import { money } from '../../../lib/format.js';
 
 const REGIONS = ['Adamaoua', 'Centre', 'Est', 'Extrême-Nord', 'Littoral', 'Nord', 'Nord-Ouest', 'Ouest', 'Sud', 'Sud-Ouest'];
 const STATUS = {
@@ -227,12 +228,39 @@ export default function Espace() {
         </>
       )}
 
+      {data.referral && <Referral r={data.referral} />}
+
       <form className="form-card" onSubmit={changePassword}>
         <b>Changer mon mot de passe</b>
         <label>Nouveau mot de passe (8 caractères minimum)<input type="text" value={pw} onChange={e => setPw(e.target.value)} autoComplete="off" /></label>
         <button className="btn outline">Modifier le mot de passe</button>
       </form>
       <p><button className="btn outline" onClick={async () => { await db.auth.signOut(); window.location.href = '/'; }}>Se déconnecter</button></p>
+    </div>
+  );
+}
+
+function Referral({ r }) {
+  const [copied, setCopied] = useState(false);
+  const pct = r.next ? Math.min(100, Math.round((r.validated / (r.validated + r.next.remaining)) * 100)) : 100;
+  return (
+    <div className="form-card ref-box" id="parrainage">
+      <b>Mon parrainage : devenez ambassadeur</b>
+      <p>Partagez votre code. Pour chaque personne inscrite grâce à vous et dont le profil est validé, vous gagnez <b>{money(String(r.bonusSignup))}</b>, puis <b>{money(String(r.bonusActive))}</b> de plus quand elle obtient sa première mise en relation avec un employeur. Les meilleurs ambassadeurs passent en priorité dans les listes.</p>
+      <div className="ref-code">{r.code}</div>
+      <div className="ref-actions">
+        <a className="btn" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(r.share)}`}>Partager sur WhatsApp</a>
+        <button type="button" className="btn outline" onClick={() => { navigator.clipboard?.writeText(r.link); setCopied(true); }}>{copied ? 'Lien copié ✓' : 'Copier mon lien'}</button>
+      </div>
+      <div className="ref-grid">
+        <div><b>{r.validated}</b><span>filleul(s) validé(s)</span></div>
+        <div><b>{r.pending}</b><span>en attente de validation</span></div>
+        <div><b>{r.active}</b><span>déjà mis en relation</span></div>
+        <div className="money"><b>{money(String(r.due)) ?? '0 FCFA'}</b><span>à recevoir (versé par l’équipe)</span></div>
+      </div>
+      <p className="muted" style={{ margin: 0 }}>{r.tierName ? <>Niveau actuel : <b>{r.tierName}</b>. </> : null}{r.next ? <>Encore <b>{r.next.remaining}</b> filleul(s) validé(s) pour devenir <b>{r.next.name}</b>.</> : 'Vous avez atteint le niveau maximum. Merci !'}</p>
+      <div className="ref-bar"><i style={{ width: pct + '%' }} /></div>
+      <small className="muted">Palier Ambassadeur : {r.tiers[0]} filleuls · Argent (priorité dans les listes) : {r.tiers[1]} · Or (priorité maximale) : {r.tiers[2]}. <a href="/ambassadeur">Voir les détails</a></small>
     </div>
   );
 }
