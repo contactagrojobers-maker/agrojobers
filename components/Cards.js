@@ -3,6 +3,7 @@ import Detail from './Detail.js';
 import Stars from './Stars.js';
 import { money, surface } from '../lib/format.js';
 import { TIER_NAMES } from '../lib/referral.js';
+import { taskImage } from '../lib/tasks.js';
 
 const years = n => (n > 0 ? `${n} an${n > 1 ? 's' : ''} d’expérience` : null);
 const place = x => [x.city, x.region].filter(Boolean).join(', ');
@@ -103,15 +104,16 @@ export const ProviderCard = ({ p }) => {
 
 export const OfferCard = ({ o }) => {
   const domain = domainFor(o.title, o.description);
+  const tImg = o.kind === 'task' ? taskImage(o.task_type) : null;
   return (
     <article className="profile-card offer">
-      <Cover name={o.title} domain={domain} fallback />
+      <Cover name={o.title} src={tImg} domain={domain} fallback />
       <div>
         <h3>{o.title}</h3>
         <p className="meta">{[o.kind === 'task' ? 'Tâche ponctuelle' : null, o.employer_name, o.kind === 'task' ? null : LEVELS[o.wanted_level], o.city || o.region].filter(Boolean).join(' · ')}</p>
         <p className="excerpt">{o.description}</p>
         <div className="chips">{[o.task_type, o.contract_type, money(o.salary)].filter(Boolean).map(s => <small key={s}>{s}</small>)}</div>
-        <Detail title={o.title} subtitle={o.kind === 'task' ? 'Tâche ponctuelle' : 'Offre d’emploi'} image={domainImage(domain) || DEFAULT_IMG} tag={domain?.label}
+        <Detail title={o.title} subtitle={o.kind === 'task' ? 'Tâche ponctuelle' : 'Offre d’emploi'} image={tImg || domainImage(domain) || DEFAULT_IMG} tag={tImg ? o.task_type : domain?.label}
           facts={[['Employeur', o.employer_name], ['Type de tâche', o.task_type], ['Contrat', o.contract_type], ['Niveau recherché', o.kind === 'task' ? null : LEVELS[o.wanted_level]], [o.kind === 'task' ? 'Budget' : 'Salaire', money(o.salary)], ['Localisation', place(o)], [o.kind === 'task' ? 'Date souhaitée' : 'Date limite', day(o.deadline)], ['Publiée en', since(o.created_at)]].filter(([, v]) => v)} text={o.description}
           cta={wa(`Bonjour Agrojobers, je suis intéressé(e) par l’offre « ${o.title} » (réf. ${o.id.slice(0, 8)}).`)} ctaLabel={o.kind === 'task' ? 'Proposer mes services via Agrojobers' : 'Postuler via Agrojobers'} review={o.employer_id ? { kind: 'employer', id: o.employer_id, label: o.employer_name } : null} />
       </div>
@@ -121,11 +123,12 @@ export const OfferCard = ({ o }) => {
 
 const LAND_KIND = { agricole: 'Terrain agricole', habitation: 'Terrain d’habitation' };
 const TITLE_TYPE = { titre_foncier: 'Titre foncier', certificat_propriete: 'Certificat de propriété', attestation_vente: 'Attestation de vente', autre: 'Autre document' };
+const LAND_IMG = { agricole: '/images/terrain-agricole.webp', habitation: '/images/terrain-habitation.webp' };
 const ROLE = { proprietaire: 'Propriétaire', demarcheur: 'Démarcheur' };
 
 export const LandCard = ({ l }) => (
   <article className="profile-card offer">
-    <div className="pc-img">{l.photos?.[0] ? <img src={l.photos[0]} alt={l.title} loading="lazy" /> : <img src="/images/accueil-hero.webp" alt="" loading="lazy" />}<span className="tag">{LAND_KIND[l.kind]}</span></div>
+    <div className="pc-img">{l.photos?.[0] ? <img src={l.photos[0]} alt={l.title} loading="lazy" /> : <img src={LAND_IMG[l.kind]} alt="" loading="lazy" />}<span className="tag">{LAND_KIND[l.kind]}</span></div>
     <div>
       <h3>{l.title}</h3>
       <span className="badge-ok">✓ Pièces examinées</span>
@@ -133,7 +136,7 @@ export const LandCard = ({ l }) => (
       <p className="price">{l.price_xaf ? money(String(l.price_xaf)) : 'Prix sur demande'}{l.negotiable ? ' · négociable' : ''}</p>
       {l.description && <p className="excerpt">{l.description}</p>}
       <div className="chips">{[ROLE[l.seller_role], TITLE_TYPE[l.title_type]].filter(Boolean).map(x => <small key={x}>{x}</small>)}</div>
-      <Detail title={l.title} subtitle={LAND_KIND[l.kind]} image={l.photos?.[0] || '/images/accueil-hero.webp'} tag={LAND_KIND[l.kind]} photos={l.photos?.slice(1)}
+      <Detail title={l.title} subtitle={LAND_KIND[l.kind]} image={l.photos?.[0] || LAND_IMG[l.kind]} tag={LAND_KIND[l.kind]} photos={l.photos?.slice(1)}
         facts={[['Prix', l.price_xaf ? money(String(l.price_xaf)) + (l.negotiable ? ' (négociable)' : '') : null], ['Superficie', surface(l.surface_m2)], ['Localisation', [l.locality, l.city, l.region].filter(Boolean).join(', ')],
           ['Vendeur', ROLE[l.seller_role]], ['Document', TITLE_TYPE[l.title_type]], ['Annonce publiée le', day(l.published_at)]].filter(([, v]) => v)}
         text={(l.description ? l.description + '\n\n' : '') + 'Agrojobers a examiné les pièces fournies par le vendeur, mais n’en garantit ni l’authenticité ni la validité du titre. Agrojobers met seulement en relation acheteurs et vendeurs : elle n’est pas partie à la vente et ne perçoit aucun paiement lié au prix du terrain. Visitez le terrain, rencontrez le propriétaire et faites contrôler le titre auprès des services des Domaines (et d’un notaire) avant tout paiement. Voir nos conditions d’utilisation.'}

@@ -12,7 +12,7 @@ export default async function Page() {
   const fee = money(String(s.landFee));
   return (
     <>
-      <PageHead image="/images/banniere-offres.webp" eyebrow="TERRAINS" title="Publiez votre terrain devant toute l’audience d’Agrojobers."
+      <PageHead image="/images/banniere-vendre-terrain.webp" eyebrow="TERRAINS" title="Publiez votre terrain devant toute l’audience d’Agrojobers."
         text={`Frais de publication : ${fee} pour 90 jours, à régler après la vérification de vos pièces.`} />
       <main className="wrap">
         <VendreForm fee={fee} />

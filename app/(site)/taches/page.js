@@ -8,7 +8,7 @@ export default async function Page({ searchParams }) {
   const items = await listTasks(searchParams);
   return (
     <>
-      <PageHead image="/images/banniere-offres.webp" eyebrow="TÂCHES PONCTUELLES" title="Défrichage, sarclage, nettoyage : des tâches à la demande."
+      <PageHead image="/images/banniere-taches.webp" eyebrow="TÂCHES PONCTUELLES" title="Défrichage, sarclage, nettoyage : des tâches à la demande."
         text="Des employeurs publient des travaux de courte durée. Proposez vos services, ou publiez votre propre tâche." />
       <main className="wrap">
         <Filter action="/taches" sp={searchParams} placeholder="Tâche ou mot-clé" levels={false} />

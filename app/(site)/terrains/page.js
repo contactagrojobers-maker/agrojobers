@@ -9,9 +9,10 @@ export default async function Page({ searchParams: sp }) {
   const filtered = Boolean(sp.q || sp.city || sp.region || sp.type || sp.max);
   return (
     <>
-      <PageHead image="/images/banniere-offres.webp" eyebrow="TERRAINS" title="Terrains agricoles et terrains d’habitation à vendre."
+      <PageHead image="/images/banniere-terrains.webp" eyebrow="TERRAINS" title="Terrains agricoles et terrains d’habitation à vendre."
         text="Chaque annonce est publiée après examen des pièces du vendeur par l’équipe Agrojobers." />
       <main className="wrap">
+        <div className="sell-cta"><div><b>Vous avez un terrain à vendre ?</b><span>Propriétaire ou démarcheur, publiez votre annonce devant toute l’audience d’Agrojobers.</span></div><a className="btn" href="/terrains/vendre">Publier mon terrain →</a></div>
         <form className="filterbar" action="/terrains" method="get">
           <input name="q" defaultValue={sp.q ?? ''} placeholder="Mot-clé ou quartier" />
           <input name="city" defaultValue={sp.city ?? ''} placeholder="Ville" />
